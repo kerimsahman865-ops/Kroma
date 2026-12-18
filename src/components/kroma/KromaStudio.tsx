@@ -1,0 +1,1200 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  ActiveTool,
+  AnimationPresetItem,
+  AspectRatio,
+  BackdropConfig,
+  ColorGrading,
+  CustomAnimationPreset,
+  DeviceMode,
+  DrawingStroke,
+  Keyframe,
+  KromaClip,
+  ShapeConfig,
+  TextLayer,
+  Transform,
+} from '../../types/kroma';
+import { INITIAL_CLIPS, FILM_LUTS } from '../../utils/kromaPresets';
+import { evaluateKeyframes, kromaAudio } from '../../utils/kromaEngine';
+import { KromaHeader } from './KromaHeader';
+import { KromaAssetBin, RailTab } from './KromaAssetBin';
+import { KromaCanvas } from './KromaCanvas';
+import { InspectorTab, KromaInspector } from './KromaInspector';
+import { KromaTimeline } from './KromaTimeline';
+import { KromaMobileView } from './KromaMobileView';
+import { KromaExportModal } from './KromaExportModal';
+import { KromaLauncherModal, StudioAppId } from './KromaLauncherModal';
+import { KromaCommandPalette, CommandItem } from './KromaCommandPalette';
+import {
+  Film,
+  Scissors,
+  Download,
+  Smartphone,
+  Monitor,
+  Square,
+  RectangleHorizontal,
+  RectangleVertical,
+  Wand2,
+  Layers,
+} from 'lucide-react';
+
+const CUSTOM_ANIMATIONS_STORAGE_KEY = 'kroma_custom_animations';
+
+function getInitialAppFromUrl(): StudioAppId | null {
+  if (typeof window === 'undefined') return null;
+  const appParam = new URLSearchParams(window.location.search).get('app');
+  if (appParam === 'video' || appParam === 'effect' || appParam === 'photo' || appParam === 'mobile') {
+    return appParam;
+  }
+  if (appParam === 'motion') {
+    return 'effect';
+  }
+  return null;
+}
+
+function getDefaultDeviceMode(): DeviceMode {
+  if (typeof window === 'undefined') return 'pc';
+  const params = new URLSearchParams(window.location.search);
+  const devParam = params.get('device');
+  const appParam = params.get('app');
+  if (devParam === 'mobile' || devParam === 'phone' || appParam === 'mobile') return 'mobile';
+  if (devParam === 'pc' || devParam === 'desktop') return 'pc';
+  const saved = localStorage.getItem('kroma_device_mode');
+  if (saved === 'pc' || saved === 'mobile') return saved;
+  return window.innerWidth < 768 ? 'mobile' : 'pc';
+}
+
+function loadCustomAnimations(): CustomAnimationPreset[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(CUSTOM_ANIMATIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export const KromaStudio: React.FC = () => {
+  const [deviceMode, setDeviceMode] = useState<DeviceMode>(getDefaultDeviceMode);
+
+  const [projectTitle, setProjectTitle] = useState('Alpine Film');
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const [masterVolume, setMasterVolume] = useState<number>(0.5);
+  const [activeTool, setActiveTool] = useState<ActiveTool>('select');
+
+  const [clips, setClips] = useState<KromaClip[]>(INITIAL_CLIPS);
+  const [selectedClipId, setSelectedClipId] = useState<string | null>('clip-v1-alpine');
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+
+  const [drawingStrokes, setDrawingStrokes] = useState<DrawingStroke[]>([]);
+  const [brushColor, setBrushColor] = useState<string>('#FFFFFF');
+  const [brushSize, setBrushSize] = useState<number>(6);
+
+  const initialApp = getInitialAppFromUrl();
+  const [showStandaloneLauncher, setShowStandaloneLauncher] = useState<boolean>(!initialApp);
+  const [showInspector, setShowInspector] = useState<boolean>(true);
+  const [requestedInspectorTab, setRequestedInspectorTab] = useState<InspectorTab | null>(
+    initialApp === 'effect' ? 'animate' : initialApp === 'photo' ? 'color' : null
+  );
+  const [requestedRailTab, setRequestedRailTab] = useState<RailTab | null>(
+    initialApp === 'effect' ? 'fx' : initialApp === 'photo' ? 'luts' : null
+  );
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isLauncherOpen, setIsLauncherOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [customAnimationPresets, setCustomAnimationPresets] = useState<CustomAnimationPreset[]>(
+    loadCustomAnimations
+  );
+
+  const [history, setHistory] = useState<KromaClip[][]>([INITIAL_CLIPS]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+
+  const pushHistory = (newClips: KromaClip[]) => {
+    const nextHistory = history.slice(0, historyIndex + 1);
+    nextHistory.push(newClips);
+    if (nextHistory.length > 25) nextHistory.shift();
+    setHistory(nextHistory);
+    setHistoryIndex(nextHistory.length - 1);
+  };
+
+  const handleUndo = () => {
+    if (historyIndex > 0) {
+      setHistoryIndex(historyIndex - 1);
+      setClips(history[historyIndex - 1]);
+    }
+  };
+
+  const handleRedo = () => {
+    if (historyIndex < history.length - 1) {
+      setHistoryIndex(historyIndex + 1);
+      setClips(history[historyIndex + 1]);
+    }
+  };
+
+  const sequenceDuration = Math.max(
+    12.0,
+    ...clips.map((c) => c.start + c.duration)
+  );
+
+  const handleMasterVolumeChange = (vol: number) => {
+    setMasterVolume(vol);
+  };
+
+  const lastTimeRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    kromaAudio.syncTimeline(clips, currentTime, isPlaying, masterVolume);
+  }, [clips, currentTime, isPlaying, masterVolume]);
+
+  useEffect(() => {
+    let animId: number;
+
+    if (isPlaying) {
+      const loop = (time: number) => {
+        if (lastTimeRef.current !== null) {
+          const deltaSec = (time - lastTimeRef.current) / 1000;
+          setCurrentTime((prev) => {
+            const next = prev + deltaSec;
+            if (next >= sequenceDuration) {
+              return 0;
+            }
+            return next;
+          });
+        }
+        lastTimeRef.current = time;
+        animId = requestAnimationFrame(loop);
+      };
+
+      animId = requestAnimationFrame(loop);
+    } else {
+      lastTimeRef.current = null;
+    }
+
+    return () => {
+      cancelAnimationFrame(animId);
+    };
+  }, [isPlaying, sequenceDuration]);
+
+  useEffect(() => {
+    return () => {
+      kromaAudio.stop();
+    };
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    setIsPlaying((prev) => {
+      const next = !prev;
+      if (next) {
+        kromaAudio.prime();
+        kromaAudio.syncTimeline(clips, currentTime, true, masterVolume);
+      } else {
+        kromaAudio.syncTimeline(clips, currentTime, false, masterVolume);
+      }
+      return next;
+    });
+  }, [clips, currentTime, masterVolume]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName)) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.code === 'KeyC') {
+        if (selectedClipId) {
+          handleSplitClip(selectedClipId, currentTime);
+        }
+      } else if (e.code === 'KeyB') {
+        setActiveTool((t) => (t === 'brush' ? 'select' : 'brush'));
+      } else if (e.code === 'KeyV') {
+        setActiveTool('select');
+      } else if (e.code === 'KeyT') {
+        setActiveTool('transform');
+      } else if (e.code === 'Delete' || e.code === 'Backspace') {
+        if (selectedClipId) {
+          handleDeleteClip(selectedClipId);
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
+        e.preventDefault();
+        handleRedo();
+      } else if (e.code === 'Home') {
+        e.preventDefault();
+        setCurrentTime(0);
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        setCurrentTime((prev) => Math.max(0, prev - 1 / 30));
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        setCurrentTime((prev) => Math.min(sequenceDuration, prev + 1 / 30));
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [togglePlay, selectedClipId, currentTime, sequenceDuration, historyIndex, history]);
+
+  const getTargetClipId = useCallback((): string | null => {
+    if (selectedClipId && clips.some((c) => c.id === selectedClipId)) {
+      return selectedClipId;
+    }
+    const activeAtPlayhead = clips.find(
+      (c) => c.trackId !== 'audio' && currentTime >= c.start && currentTime <= c.start + c.duration
+    );
+    if (activeAtPlayhead) return activeAtPlayhead.id;
+    return clips[0]?.id || null;
+  }, [selectedClipId, clips, currentTime]);
+
+  const handleUpdateColorGrade = (clipId: string, cg: Partial<ColorGrading>) => {
+    setClips((prev) => {
+      const next = prev.map((c) =>
+        c.id === clipId ? { ...c, colorGrade: { ...c.colorGrade, ...cg } } : c
+      );
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleUpdateTransform = (clipId: string, t: Partial<Transform>) => {
+    setClips((prev) =>
+      prev.map((c) =>
+        c.id === clipId ? { ...c, transform: { ...c.transform, ...t } } : c
+      )
+    );
+  };
+
+  const handleUpdateClipTransformDelta = (clipId: string, deltaX: number, deltaY: number) => {
+    setClips((prev) =>
+      prev.map((c) =>
+        c.id === clipId
+          ? {
+              ...c,
+              transform: {
+                ...c.transform,
+                x: c.transform.x + deltaX,
+                y: c.transform.y + deltaY,
+              },
+            }
+          : c
+      )
+    );
+  };
+
+  const handleUpdateTextConfig = (clipId: string, tc: Partial<TextLayer>) => {
+    setClips((prev) => {
+      const next = prev.map((c) => {
+        if (c.id !== clipId || !c.textConfig) return c;
+        return {
+          ...c,
+          textConfig: { ...c.textConfig, ...tc },
+        };
+      });
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleUpdateShapeConfig = (clipId: string, sc: Partial<ShapeConfig>) => {
+    setClips((prev) => {
+      const next = prev.map((c) => {
+        if (c.id !== clipId || !c.shapeConfig) return c;
+        return {
+          ...c,
+          shapeConfig: { ...c.shapeConfig, ...sc },
+        };
+      });
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleUpdateBackdropConfig = (clipId: string, bc: Partial<BackdropConfig>) => {
+    setClips((prev) => {
+      const next = prev.map((c) => {
+        if (c.id !== clipId || !c.backdropConfig) return c;
+        return {
+          ...c,
+          backdropConfig: { ...c.backdropConfig, ...bc },
+        };
+      });
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleUpdateClipMeta = (clipId: string, meta: Partial<KromaClip>) => {
+    setClips((prev) =>
+      prev.map((c) => {
+        if (c.id === clipId) return { ...c, ...meta };
+        if (c.id === `${clipId}-audio` && typeof meta.muted === 'boolean') {
+          return { ...c, muted: meta.muted };
+        }
+        return c;
+      })
+    );
+  };
+
+  const handleAddClip = (clipData: Partial<KromaClip>) => {
+    const newId = `clip-${Date.now()}`;
+    const isOverlayImage = clipData.trackId === 'v2' && (clipData.kind === 'image' || clipData.kind === 'video');
+    const newClip: KromaClip = {
+      id: newId,
+      name: clipData.name || 'New Clip',
+      kind: clipData.kind || 'image',
+      trackId: clipData.trackId || 'v1',
+      start: currentTime,
+      duration: clipData.duration || 4.5,
+      trimStart: clipData.trimStart ?? 0,
+      speed: clipData.speed ?? 1,
+      mediaUrl: clipData.mediaUrl || '',
+      volume: clipData.volume ?? 1,
+      muted: clipData.muted ?? false,
+      colorGrade: {
+        exposure: 0,
+        contrast: 0,
+        highlights: 0,
+        shadows: 0,
+        temperature: 0,
+        tint: 0,
+        saturation: 0,
+        vibrance: 0,
+        vignette: 0,
+        grain: 0,
+        sharpness: 0,
+        halation: 0,
+        bloom: 0,
+        chromaticAberration: 0,
+        lut: 'none',
+        ...clipData.colorGrade,
+      },
+      transform: {
+        x: 0,
+        y: 0,
+        scale: isOverlayImage ? 0.48 : 1,
+        rotation: 0,
+        opacity: 1,
+        flipX: false,
+        flipY: false,
+        blendMode: 'source-over',
+        cornerRadius: isOverlayImage ? 16 : 0,
+        motionEffect: 'none',
+        fadeIn: 0,
+        fadeOut: 0,
+        ...clipData.transform,
+      },
+      textConfig: clipData.textConfig,
+      shapeConfig: clipData.shapeConfig,
+      backdropConfig: clipData.backdropConfig,
+      keyframes: clipData.keyframes,
+      easing: clipData.easing,
+      animationLoop: clipData.animationLoop,
+    };
+
+    const isRealVideoWithMedia =
+      newClip.kind === 'video' &&
+      Boolean(newClip.mediaUrl) &&
+      !/\.(png|jpe?g|webp|gif|svg|bmp|avif)(\?.*)?$/i.test(newClip.mediaUrl);
+
+    const companionAudioClip: KromaClip | null = isRealVideoWithMedia
+      ? {
+          id: `${newId}-audio`,
+          name: `${newClip.name} (Audio)`,
+          kind: 'audio',
+          trackId: 'audio',
+          start: newClip.start,
+          duration: newClip.duration,
+          trimStart: newClip.trimStart,
+          speed: newClip.speed,
+          mediaUrl: newClip.mediaUrl,
+          volume: 1,
+          muted: false,
+          colorGrade: {
+            exposure: 0,
+            contrast: 0,
+            highlights: 0,
+            shadows: 0,
+            temperature: 0,
+            tint: 0,
+            saturation: 0,
+            vibrance: 0,
+            vignette: 0,
+            grain: 0,
+            sharpness: 0,
+            halation: 0,
+            bloom: 0,
+            chromaticAberration: 0,
+            lut: 'none',
+          },
+          transform: {
+            x: 0,
+            y: 0,
+            scale: 1,
+            rotation: 0,
+            opacity: 1,
+            flipX: false,
+            flipY: false,
+            fadeIn: 0,
+            fadeOut: 0,
+          },
+        }
+      : null;
+
+    const isRealAudioClip = newClip.kind === 'audio' && Boolean(newClip.mediaUrl);
+
+    setClips((prev) => {
+      const base =
+        isRealVideoWithMedia || isRealAudioClip
+          ? prev.filter((c) => c.id !== 'clip-audio-ambient')
+          : prev;
+      const next = companionAudioClip
+        ? [...base, newClip, companionAudioClip]
+        : [...base, newClip];
+      pushHistory(next);
+      return next;
+    });
+    setSelectedClipId(newId);
+  };
+
+  const handleSplitClip = (clipId: string, splitTime: number) => {
+    const clip = clips.find((c) => c.id === clipId);
+    if (!clip) return;
+    if (splitTime <= clip.start || splitTime >= clip.start + clip.duration) return;
+
+    const firstDuration = splitTime - clip.start;
+    const secondDuration = clip.duration - firstDuration;
+
+    const firstClip: KromaClip = {
+      ...clip,
+      duration: firstDuration,
+    };
+
+    const secondClip: KromaClip = {
+      ...clip,
+      id: `clip-${Date.now()}`,
+      name: `${clip.name} (2)`,
+      start: splitTime,
+      duration: secondDuration,
+      trimStart: clip.trimStart + firstDuration,
+    };
+
+    setClips((prev) => {
+      const filtered = prev.filter((c) => c.id !== clipId);
+      const next = [...filtered, firstClip, secondClip];
+      pushHistory(next);
+      return next;
+    });
+    setSelectedClipId(secondClip.id);
+  };
+
+  const handleDuplicateClip = (clipId: string) => {
+    const clip = clips.find((c) => c.id === clipId);
+    if (!clip) return;
+
+    const duplicated: KromaClip = {
+      ...clip,
+      id: `clip-${Date.now()}`,
+      name: `${clip.name} (copy)`,
+      start: clip.start + clip.duration + 0.2,
+      textConfig: clip.textConfig ? { ...clip.textConfig } : undefined,
+      shapeConfig: clip.shapeConfig ? { ...clip.shapeConfig } : undefined,
+      backdropConfig: clip.backdropConfig ? { ...clip.backdropConfig } : undefined,
+      keyframes: clip.keyframes ? clip.keyframes.map((k) => ({ ...k })) : undefined,
+    };
+
+    setClips((prev) => {
+      const next = [...prev, duplicated];
+      pushHistory(next);
+      return next;
+    });
+    setSelectedClipId(duplicated.id);
+  };
+
+  const handleDeleteClip = (clipId: string) => {
+    setClips((prev) => {
+      const next = prev.filter((c) => c.id !== clipId);
+      pushHistory(next);
+      return next;
+    });
+    if (selectedClipId === clipId) {
+      setSelectedClipId(null);
+    }
+  };
+
+  const handleSetClipSpeed = (clipId: string, newSpeed: number) => {
+    setClips((prev) =>
+      prev.map((c) => {
+        if (c.id !== clipId) return c;
+        const speedRatio = c.speed / newSpeed;
+        return {
+          ...c,
+          speed: newSpeed,
+          duration: Math.max(0.5, c.duration * speedRatio),
+        };
+      })
+    );
+  };
+
+  const handleApplyLutToSelected = (lutId: string) => {
+    const targetId = getTargetClipId();
+    const lut = FILM_LUTS.find((l) => l.id === lutId);
+    if (!lut || !targetId) return;
+    handleUpdateColorGrade(targetId, lut.settings);
+    setSelectedClipId(targetId);
+  };
+
+  const handleApplyFxToSelected = (settings: Partial<ColorGrading>) => {
+    const targetId = getTargetClipId();
+    if (!targetId) return;
+    handleUpdateColorGrade(targetId, settings);
+    setSelectedClipId(targetId);
+  };
+
+  const handleAddKeyframeAtPlayhead = (clipId: string) => {
+    setClips((prev) => {
+      const next = prev.map((clip) => {
+        if (clip.id !== clipId) return clip;
+        const localTime = Number(
+          Math.max(0, Math.min(clip.duration, currentTime - clip.start)).toFixed(2)
+        );
+        const existing = clip.keyframes || [];
+        const evaluated = evaluateKeyframes(
+          existing,
+          localTime,
+          clip.duration,
+          clip.easing || 'ease-in-out',
+          Boolean(clip.animationLoop)
+        );
+
+        const baseValues = evaluated || {
+          x: clip.transform.x,
+          y: clip.transform.y,
+          scale: clip.transform.scale,
+          rotation: clip.transform.rotation,
+          opacity: clip.transform.opacity,
+          blur: 0,
+        };
+
+        const nearIdx = existing.findIndex((kf) => Math.abs(kf.time - localTime) < 0.06);
+        let updatedKeyframes: Keyframe[];
+        if (nearIdx >= 0) {
+          updatedKeyframes = existing.map((kf, idx) =>
+            idx === nearIdx
+              ? {
+                  ...kf,
+                  x: Math.round(baseValues.x),
+                  y: Math.round(baseValues.y),
+                  scale: Number(baseValues.scale.toFixed(2)),
+                  rotation: Math.round(baseValues.rotation),
+                  opacity: Number(baseValues.opacity.toFixed(2)),
+                  blur: Number((baseValues.blur || 0).toFixed(1)),
+                }
+              : kf
+          );
+        } else {
+          const newKf: Keyframe = {
+            id: `kf-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            time: localTime,
+            x: Math.round(baseValues.x),
+            y: Math.round(baseValues.y),
+            scale: Number(baseValues.scale.toFixed(2)),
+            rotation: Math.round(baseValues.rotation),
+            opacity: Number(baseValues.opacity.toFixed(2)),
+            blur: Number((baseValues.blur || 0).toFixed(1)),
+          };
+          updatedKeyframes = [...existing, newKf].sort((a, b) => a.time - b.time);
+        }
+
+        return {
+          ...clip,
+          keyframes: updatedKeyframes,
+          easing: clip.easing || 'ease-in-out',
+        };
+      });
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleUpdateKeyframe = (
+    clipId: string,
+    keyframeId: string,
+    patch: Partial<Keyframe>
+  ) => {
+    setClips((prev) =>
+      prev.map((clip) => {
+        if (clip.id !== clipId || !clip.keyframes) return clip;
+        const nextKfs = clip.keyframes
+          .map((kf) => (kf.id === keyframeId ? { ...kf, ...patch } : kf))
+          .sort((a, b) => a.time - b.time);
+        return { ...clip, keyframes: nextKfs };
+      })
+    );
+  };
+
+  const handleDeleteKeyframe = (clipId: string, keyframeId: string) => {
+    setClips((prev) => {
+      const next = prev.map((clip) => {
+        if (clip.id !== clipId || !clip.keyframes) return clip;
+        return {
+          ...clip,
+          keyframes: clip.keyframes.filter((kf) => kf.id !== keyframeId),
+        };
+      });
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleApplyQuickKeyframePattern = (
+    clipId: string,
+    pattern: 'slide' | 'zoom' | 'spin' | 'float' | 'clear'
+  ) => {
+    setClips((prev) => {
+      const next = prev.map((clip) => {
+        if (clip.id !== clipId) return clip;
+        const d = Math.max(0.5, clip.duration);
+        const ts = Date.now();
+        const baseScale = clip.transform.scale || 1;
+        const baseX = clip.transform.x || 0;
+        const baseY = clip.transform.y || 0;
+
+        if (pattern === 'clear') {
+          return {
+            ...clip,
+            keyframes: [],
+            animationLoop: false,
+          };
+        }
+
+        if (pattern === 'slide') {
+          return {
+            ...clip,
+            easing: 'ease-out' as const,
+            animationLoop: false,
+            keyframes: [
+              { id: `kf-${ts}-1`, time: 0, x: baseX - 180, y: baseY, scale: baseScale, rotation: 0, opacity: 0, blur: 6 },
+              { id: `kf-${ts}-2`, time: Number(Math.min(1.1, d * 0.45).toFixed(2)), x: baseX, y: baseY, scale: baseScale, rotation: 0, opacity: 1, blur: 0 },
+            ],
+          };
+        }
+
+        if (pattern === 'zoom') {
+          return {
+            ...clip,
+            easing: 'spring' as const,
+            animationLoop: false,
+            keyframes: [
+              { id: `kf-${ts}-1`, time: 0, x: baseX, y: baseY, scale: Number((baseScale * 0.5).toFixed(2)), rotation: 0, opacity: 0, blur: 8 },
+              { id: `kf-${ts}-2`, time: Number(Math.min(1.0, d * 0.4).toFixed(2)), x: baseX, y: baseY, scale: baseScale, rotation: 0, opacity: 1, blur: 0 },
+            ],
+          };
+        }
+
+        if (pattern === 'spin') {
+          return {
+            ...clip,
+            easing: 'ease-out' as const,
+            animationLoop: false,
+            keyframes: [
+              { id: `kf-${ts}-1`, time: 0, x: baseX, y: baseY, scale: Number((baseScale * 0.45).toFixed(2)), rotation: -180, opacity: 0, blur: 4 },
+              { id: `kf-${ts}-2`, time: Number(Math.min(1.2, d * 0.5).toFixed(2)), x: baseX, y: baseY, scale: baseScale, rotation: 0, opacity: 1, blur: 0 },
+            ],
+          };
+        }
+
+        // 'float'
+        return {
+          ...clip,
+          easing: 'ease-in-out' as const,
+          animationLoop: true,
+          keyframes: [
+            { id: `kf-${ts}-1`, time: 0, x: baseX, y: baseY - 16, scale: baseScale, rotation: -1, opacity: 1, blur: 0 },
+            { id: `kf-${ts}-2`, time: Number((d * 0.5).toFixed(2)), x: baseX, y: baseY + 16, scale: Number((baseScale * 1.04).toFixed(2)), rotation: 1, opacity: 1, blur: 0 },
+          ],
+        };
+      });
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleApplyAnimationPreset = (preset: AnimationPresetItem) => {
+    const targetId = getTargetClipId();
+    if (!targetId) return;
+    setSelectedClipId(targetId);
+
+    setClips((prev) => {
+      const next = prev.map((clip) => {
+        if (clip.id !== targetId) return clip;
+        const ts = Date.now();
+        const convertedKeyframes: Keyframe[] | undefined = preset.keyframes
+          ? preset.keyframes.map((f, idx) => ({
+              id: `kf-${ts}-${idx}`,
+              time: Number((f.progress * clip.duration).toFixed(2)),
+              x: f.x,
+              y: f.y,
+              scale: f.scale,
+              rotation: f.rotation,
+              opacity: f.opacity,
+              blur: f.blur || 0,
+            }))
+          : preset.category === 'Kinetic'
+          ? []
+          : clip.keyframes;
+
+        return {
+          ...clip,
+          keyframes: convertedKeyframes,
+          easing: preset.easing ?? clip.easing ?? 'ease-in-out',
+          animationLoop: preset.loop ?? false,
+          transform: {
+            ...clip.transform,
+            motionEffect: preset.motionEffect ?? clip.transform.motionEffect,
+            fadeIn: preset.fadeIn ?? clip.transform.fadeIn,
+            fadeOut: preset.fadeOut ?? clip.transform.fadeOut,
+          },
+          textConfig:
+            clip.kind === 'text' && clip.textConfig && preset.textAnimation
+              ? { ...clip.textConfig, animation: preset.textAnimation }
+              : clip.textConfig,
+        };
+      });
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleApplyCustomAnimation = (preset: CustomAnimationPreset) => {
+    const targetId = getTargetClipId();
+    if (!targetId) return;
+    setSelectedClipId(targetId);
+
+    setClips((prev) => {
+      const next = prev.map((clip) => {
+        if (clip.id !== targetId) return clip;
+        const ts = Date.now();
+        const keyframes: Keyframe[] = preset.frames.map((f, idx) => ({
+          id: `kf-${ts}-${idx}`,
+          time: Number((f.progress * clip.duration).toFixed(2)),
+          x: f.x,
+          y: f.y,
+          scale: f.scale,
+          rotation: f.rotation,
+          opacity: f.opacity,
+          blur: f.blur || 0,
+        }));
+        return {
+          ...clip,
+          keyframes,
+          easing: preset.easing,
+          animationLoop: preset.loop,
+        };
+      });
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleSaveCustomAnimationPreset = (name: string, clip: KromaClip) => {
+    if (!clip.keyframes || clip.keyframes.length < 2) return;
+    const duration = Math.max(0.5, clip.duration);
+    const sorted = [...clip.keyframes].sort((a, b) => a.time - b.time);
+    const preset: CustomAnimationPreset = {
+      id: `custom-anim-${Date.now()}`,
+      name: name.trim() || 'Custom Motion',
+      easing: clip.easing || 'ease-in-out',
+      loop: Boolean(clip.animationLoop),
+      frames: sorted.map((kf) => ({
+        progress: Number(Math.max(0, Math.min(1, kf.time / duration)).toFixed(3)),
+        x: kf.x,
+        y: kf.y,
+        scale: kf.scale,
+        rotation: kf.rotation,
+        opacity: kf.opacity,
+        blur: kf.blur || 0,
+      })),
+    };
+
+    setCustomAnimationPresets((prev) => {
+      const next = [preset, ...prev];
+      try {
+        localStorage.setItem(CUSTOM_ANIMATIONS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const handleDeleteCustomAnimation = (id: string) => {
+    setCustomAnimationPresets((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      try {
+        localStorage.setItem(CUSTOM_ANIMATIONS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const handleInitCustomKeyframes = () => {
+    const targetId = getTargetClipId();
+    if (!targetId) return;
+    setSelectedClipId(targetId);
+    setShowInspector(true);
+    setRequestedInspectorTab('animate');
+
+    const target = clips.find((c) => c.id === targetId);
+    if (target && (!target.keyframes || target.keyframes.length === 0)) {
+      handleApplyQuickKeyframePattern(targetId, 'slide');
+    }
+  };
+
+  const handleLaunchApp = (appId: StudioAppId) => {
+    setShowStandaloneLauncher(false);
+    if (appId === 'mobile') {
+      setDeviceMode('mobile');
+      localStorage.setItem('kroma_device_mode', 'mobile');
+      return;
+    }
+    setDeviceMode('pc');
+    localStorage.setItem('kroma_device_mode', 'pc');
+    setShowInspector(true);
+    if (appId === 'photo') {
+      setRequestedRailTab('luts');
+      setRequestedInspectorTab('color');
+    } else if (appId === 'effect') {
+      setRequestedRailTab('fx');
+      setRequestedInspectorTab('animate');
+    } else {
+      setRequestedRailTab('media');
+      setRequestedInspectorTab('color');
+    }
+  };
+
+  const handleAddDrawingPoint = (x: number, y: number, isNewStroke: boolean) => {
+    if (isNewStroke) {
+      const newStroke: DrawingStroke = {
+        id: `stroke-${Date.now()}`,
+        points: [{ x, y }],
+        color: brushColor,
+        size: brushSize,
+        opacity: 0.9,
+      };
+      setDrawingStrokes((prev) => [...prev, newStroke]);
+    } else {
+      setDrawingStrokes((prev) => {
+        if (prev.length === 0) return prev;
+        const last = prev[prev.length - 1];
+        const updated = {
+          ...last,
+          points: [...last.points, { x, y }],
+        };
+        return [...prev.slice(0, prev.length - 1), updated];
+      });
+    }
+  };
+
+  const selectedClip = clips.find((c) => c.id === selectedClipId) || null;
+
+  const commandItems: CommandItem[] = [
+    {
+      id: 'aspect-16-9',
+      title: '16:9 Widescreen',
+      subtitle: 'Standard horizontal video format',
+      category: 'Format',
+      icon: <RectangleHorizontal className="w-4 h-4" />,
+      action: () => setAspectRatio('16:9'),
+    },
+    {
+      id: 'aspect-9-16',
+      title: '9:16 Vertical',
+      subtitle: 'Reels, Shorts & mobile vertical canvas',
+      category: 'Format',
+      icon: <Smartphone className="w-4 h-4" />,
+      action: () => setAspectRatio('9:16'),
+    },
+    {
+      id: 'aspect-1-1',
+      title: '1:1 Square',
+      subtitle: 'Square social canvas',
+      category: 'Format',
+      icon: <Square className="w-4 h-4" />,
+      action: () => setAspectRatio('1:1'),
+    },
+    {
+      id: 'aspect-4-5',
+      title: '4:5 Portrait',
+      subtitle: 'Vertical editorial portrait ratio',
+      category: 'Format',
+      icon: <RectangleVertical className="w-4 h-4" />,
+      action: () => setAspectRatio('4:5'),
+    },
+    {
+      id: 'lut-portra',
+      title: 'Kodak Portra 400',
+      subtitle: 'Warm analog film tones',
+      category: 'LUTs',
+      icon: <Film className="w-4 h-4" />,
+      action: () => handleApplyLutToSelected('portra'),
+    },
+    {
+      id: 'lut-teal-orange',
+      title: 'Blockbuster Teal & Orange',
+      subtitle: 'Cool cyan shadows and warm highlights',
+      category: 'LUTs',
+      icon: <Film className="w-4 h-4" />,
+      action: () => handleApplyLutToSelected('teal_orange'),
+    },
+    {
+      id: 'lut-noir',
+      title: 'Film Noir 1940',
+      subtitle: 'High-contrast monochrome grade',
+      category: 'LUTs',
+      icon: <Film className="w-4 h-4" />,
+      action: () => handleApplyLutToSelected('noir'),
+    },
+    {
+      id: 'anim-custom',
+      title: 'Open Keyframe Animation Studio',
+      subtitle: 'Create or edit custom keyframes on the selected layer',
+      category: 'Animate',
+      icon: <Wand2 className="w-4 h-4" />,
+      action: () => handleInitCustomKeyframes(),
+    },
+    {
+      id: 'action-split',
+      title: 'Split Clip (C)',
+      subtitle: 'Split selected clip at the playhead position',
+      category: 'Edit',
+      icon: <Scissors className="w-4 h-4" />,
+      action: () => selectedClipId && handleSplitClip(selectedClipId, currentTime),
+    },
+    {
+      id: 'action-export',
+      title: 'Export Project',
+      subtitle: 'Render video or download high-res frame',
+      category: 'Export',
+      icon: <Download className="w-4 h-4" />,
+      action: () => setIsExportOpen(true),
+    },
+    {
+      id: 'action-mobile',
+      title: 'Switch to Mobile View',
+      subtitle: 'Use touch-optimized phone interface',
+      category: 'View',
+      icon: <Smartphone className="w-4 h-4" />,
+      action: () => {
+        setDeviceMode('mobile');
+        localStorage.setItem('kroma_device_mode', 'mobile');
+      },
+    },
+    {
+      id: 'action-launcher',
+      title: 'Open App Launcher & Downloads',
+      subtitle: 'Download desktop launcher or grab per-app shortcuts',
+      category: 'View',
+      icon: <Layers className="w-4 h-4" />,
+      action: () => setIsLauncherOpen(true),
+    },
+    {
+      id: 'action-pc',
+      title: 'Switch to Desktop View',
+      subtitle: 'Use full desktop workstation layout',
+      category: 'View',
+      icon: <Monitor className="w-4 h-4" />,
+      action: () => {
+        setDeviceMode('pc');
+        localStorage.setItem('kroma_device_mode', 'pc');
+      },
+    },
+  ];
+
+  if (showStandaloneLauncher) {
+    return (
+      <KromaLauncherModal
+        isOpen={true}
+        standalone={true}
+        onClose={() => setShowStandaloneLauncher(false)}
+        onLaunchApp={handleLaunchApp}
+      />
+    );
+  }
+
+  return (
+    <div className="w-screen h-screen flex flex-col bg-[#09090B] text-zinc-100 overflow-hidden select-none font-sans">
+      <KromaCommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        commands={commandItems}
+      />
+
+      <KromaExportModal
+        isOpen={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        aspectRatio={aspectRatio}
+        clips={clips}
+        duration={sequenceDuration}
+        drawingStrokes={drawingStrokes}
+      />
+
+      <KromaLauncherModal
+        isOpen={isLauncherOpen}
+        onClose={() => setIsLauncherOpen(false)}
+        onLaunchApp={handleLaunchApp}
+      />
+
+      {deviceMode === 'mobile' ? (
+        <KromaMobileView
+          aspectRatio={aspectRatio}
+          onChangeAspectRatio={setAspectRatio}
+          clips={clips}
+          currentTime={currentTime}
+          duration={sequenceDuration}
+          isPlaying={isPlaying}
+          onTogglePlay={togglePlay}
+          onSeek={setCurrentTime}
+          selectedClipId={selectedClipId}
+          onSelectClip={setSelectedClipId}
+          onUpdateColorGrade={handleUpdateColorGrade}
+          onUpdateTextConfig={handleUpdateTextConfig}
+          onAddClip={handleAddClip}
+          onSplitClip={handleSplitClip}
+          onDuplicateClip={handleDuplicateClip}
+          onDeleteClip={handleDeleteClip}
+          onApplyAnimationPreset={handleApplyAnimationPreset}
+          onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+          onApplyQuickKeyframePattern={handleApplyQuickKeyframePattern}
+          onChangeDeviceMode={(mode) => {
+            setDeviceMode(mode);
+            localStorage.setItem('kroma_device_mode', mode);
+          }}
+          onOpenExport={() => setIsExportOpen(true)}
+          onOpenLauncher={() => setIsLauncherOpen(true)}
+          drawingStrokes={drawingStrokes}
+          isBrushActive={activeTool === 'brush'}
+          onToggleBrush={() => setActiveTool((t) => (t === 'brush' ? 'select' : 'brush'))}
+        />
+      ) : (
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
+          <KromaHeader
+            projectTitle={projectTitle}
+            onUpdateTitle={setProjectTitle}
+            aspectRatio={aspectRatio}
+            onChangeAspectRatio={setAspectRatio}
+            deviceMode={deviceMode}
+            onChangeDeviceMode={(mode) => {
+              setDeviceMode(mode);
+              localStorage.setItem('kroma_device_mode', mode);
+            }}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            canUndo={historyIndex > 0}
+            canRedo={historyIndex < history.length - 1}
+            onOpenExport={() => setIsExportOpen(true)}
+            onOpenLauncher={() => setIsLauncherOpen(true)}
+            onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+            showInspector={showInspector}
+            onToggleInspector={() => setShowInspector((s) => !s)}
+            masterVolume={masterVolume}
+            onChangeMasterVolume={handleMasterVolumeChange}
+          />
+
+          <div className="flex-1 flex min-h-0 overflow-hidden">
+            <KromaAssetBin
+              requestedTab={requestedRailTab}
+              onClearRequestedTab={() => setRequestedRailTab(null)}
+              onAddClip={handleAddClip}
+              onApplyLutToSelected={handleApplyLutToSelected}
+              onApplyFxToSelected={handleApplyFxToSelected}
+              onApplyAnimationPreset={handleApplyAnimationPreset}
+              onApplyCustomAnimation={handleApplyCustomAnimation}
+              customAnimationPresets={customAnimationPresets}
+              onDeleteCustomAnimation={handleDeleteCustomAnimation}
+              onInitCustomKeyframes={handleInitCustomKeyframes}
+              selectedClip={selectedClip}
+              brushColor={brushColor}
+              onChangeBrushColor={setBrushColor}
+              brushSize={brushSize}
+              onChangeBrushSize={setBrushSize}
+              onClearDrawing={() => setDrawingStrokes([])}
+              hasDrawingStrokes={drawingStrokes.length > 0}
+              onChangeTool={setActiveTool}
+            />
+
+            <KromaCanvas
+              aspectRatio={aspectRatio}
+              zoomLevel={zoomLevel}
+              onChangeZoom={setZoomLevel}
+              clips={clips}
+              currentTime={currentTime}
+              duration={sequenceDuration}
+              isPlaying={isPlaying}
+              onTogglePlay={togglePlay}
+              onSeek={setCurrentTime}
+              selectedClipId={selectedClipId}
+              onUpdateClipTransform={handleUpdateClipTransformDelta}
+              onUpdateTransform={handleUpdateTransform}
+              drawingStrokes={drawingStrokes}
+              onAddDrawingPoint={handleAddDrawingPoint}
+              activeTool={activeTool}
+              onChangeTool={setActiveTool}
+            />
+
+            {showInspector && (
+              <KromaInspector
+                selectedClip={selectedClip}
+                currentTime={currentTime}
+                onSeek={setCurrentTime}
+                requestedTab={requestedInspectorTab}
+                onClearRequestedTab={() => setRequestedInspectorTab(null)}
+                onUpdateColorGrade={handleUpdateColorGrade}
+                onUpdateTransform={handleUpdateTransform}
+                onUpdateTextConfig={handleUpdateTextConfig}
+                onUpdateShapeConfig={handleUpdateShapeConfig}
+                onUpdateBackdropConfig={handleUpdateBackdropConfig}
+                onUpdateClipMeta={handleUpdateClipMeta}
+                onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+                onUpdateKeyframe={handleUpdateKeyframe}
+                onDeleteKeyframe={handleDeleteKeyframe}
+                onApplyQuickKeyframePattern={handleApplyQuickKeyframePattern}
+                onSaveCustomAnimationPreset={handleSaveCustomAnimationPreset}
+              />
+            )}
+          </div>
+
+          <KromaTimeline
+            clips={clips}
+            currentTime={currentTime}
+            duration={sequenceDuration}
+            isPlaying={isPlaying}
+            onSeek={setCurrentTime}
+            selectedClipId={selectedClipId}
+            onSelectClip={setSelectedClipId}
+            onSplitClip={handleSplitClip}
+            onDuplicateClip={handleDuplicateClip}
+            onDeleteClip={handleDeleteClip}
+            onSetClipSpeed={handleSetClipSpeed}
+          />
+        </div>
+      )}
+    </div>
+  );
+};

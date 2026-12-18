@@ -1,0 +1,6 @@
+{
+  "name": "Ps Studio",
+  "description": "Profesionalni veb studio za obradu fotografija, rad sa slojevima, četkicama, filterima i AI alatima inspirisan programom Adobe Photoshop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

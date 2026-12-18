@@ -1,0 +1,1542 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  BackdropConfig,
+  BlendMode,
+  ColorGrading,
+  EasingType,
+  Keyframe,
+  KromaClip,
+  MotionEffect,
+  ShapeConfig,
+  TextAnimation,
+  TextLayer,
+  Transform,
+} from '../../types/kroma';
+import { FILM_LUTS, FONT_CATEGORIES, FONT_LIBRARY } from '../../utils/kromaPresets';
+import { drawRgbParade } from '../../utils/kromaEngine';
+import {
+  Sliders,
+  RotateCcw,
+  FlipHorizontal,
+  FlipVertical,
+  Volume2,
+  VolumeX,
+  Activity,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Italic,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  Trash2,
+  Diamond,
+  Save,
+  Repeat,
+} from 'lucide-react';
+
+export type InspectorTab = 'color' | 'optics' | 'lut' | 'text' | 'shape' | 'backdrop' | 'audio' | 'animate' | 'transform';
+
+interface KromaInspectorProps {
+  selectedClip: KromaClip | null;
+  currentTime: number;
+  onSeek: (t: number) => void;
+  requestedTab?: InspectorTab | null;
+  onClearRequestedTab?: () => void;
+  onUpdateColorGrade: (clipId: string, cg: Partial<ColorGrading>) => void;
+  onUpdateTransform: (clipId: string, t: Partial<Transform>) => void;
+  onUpdateTextConfig: (clipId: string, tc: Partial<TextLayer>) => void;
+  onUpdateShapeConfig: (clipId: string, sc: Partial<ShapeConfig>) => void;
+  onUpdateBackdropConfig: (clipId: string, bc: Partial<BackdropConfig>) => void;
+  onUpdateClipMeta: (clipId: string, meta: Partial<KromaClip>) => void;
+  onAddKeyframeAtPlayhead: (clipId: string) => void;
+  onUpdateKeyframe: (clipId: string, keyframeId: string, patch: Partial<Keyframe>) => void;
+  onDeleteKeyframe: (clipId: string, keyframeId: string) => void;
+  onApplyQuickKeyframePattern: (clipId: string, pattern: 'slide' | 'zoom' | 'spin' | 'float' | 'clear') => void;
+  onSaveCustomAnimationPreset: (name: string, clip: KromaClip) => void;
+}
+
+export const KromaInspector: React.FC<KromaInspectorProps> = ({
+  selectedClip,
+  currentTime,
+  onSeek,
+  requestedTab,
+  onClearRequestedTab,
+  onUpdateColorGrade,
+  onUpdateTransform,
+  onUpdateTextConfig,
+  onUpdateShapeConfig,
+  onUpdateBackdropConfig,
+  onUpdateClipMeta,
+  onAddKeyframeAtPlayhead,
+  onUpdateKeyframe,
+  onDeleteKeyframe,
+  onApplyQuickKeyframePattern,
+  onSaveCustomAnimationPreset,
+}) => {
+  const [activeTab, setActiveTab] = useState<InspectorTab>('color');
+  const [showScope, setShowScope] = useState(false);
+  const [showFontPicker, setShowFontPicker] = useState(false);
+  const [fontSearch, setFontSearch] = useState('');
+  const [fontCategory, setFontCategory] = useState<string>('All');
+  const [selectedKeyframeId, setSelectedKeyframeId] = useState<string | null>(null);
+  const [presetName, setPresetName] = useState('');
+  const [presetSavedNotice, setPresetSavedNotice] = useState(false);
+  const scopeCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (requestedTab) {
+      setActiveTab(requestedTab);
+      onClearRequestedTab?.();
+    }
+  }, [requestedTab, onClearRequestedTab]);
+
+  useEffect(() => {
+    if (!selectedClip) return;
+    if (selectedClip.kind === 'text' && !['text', 'animate', 'transform'].includes(activeTab)) {
+      setActiveTab('text');
+    } else if (selectedClip.kind === 'shape' && !['shape', 'animate', 'transform'].includes(activeTab)) {
+      setActiveTab('shape');
+    } else if (selectedClip.kind === 'backdrop' && !['backdrop', 'animate', 'transform'].includes(activeTab)) {
+      setActiveTab('backdrop');
+    } else if (selectedClip.kind === 'audio' && activeTab !== 'audio') {
+      setActiveTab('audio');
+    } else if (
+      (selectedClip.kind === 'image' || selectedClip.kind === 'video') &&
+      ['text', 'shape', 'backdrop', 'audio'].includes(activeTab)
+    ) {
+      setActiveTab('color');
+    }
+  }, [selectedClip?.id, selectedClip?.kind]);
+
+  useEffect(() => {
+    if (!showScope) return;
+    const interval = setInterval(() => {
+      const mainCanvas = document.querySelector('canvas');
+      const scopeCanvas = scopeCanvasRef.current;
+      if (mainCanvas && scopeCanvas) {
+        drawRgbParade(mainCanvas, scopeCanvas);
+      }
+    }, 180);
+
+    return () => clearInterval(interval);
+  }, [showScope]);
+
+  if (!selectedClip) {
+    return (
+      <aside className="w-80 bg-[#111113] border-l border-white/[0.06] flex flex-col items-center justify-center p-6 text-center select-none shrink-0">
+        <Sliders className="w-5 h-5 text-zinc-600 mb-2.5" />
+        <h4 className="text-xs font-semibold text-zinc-300 mb-1">No Active Layer</h4>
+        <p className="text-[11px] text-zinc-500 max-w-[200px] leading-relaxed">
+          Select any video, photo, shape, or text clip on the timeline to inspect and animate it.
+        </p>
+      </aside>
+    );
+  }
+
+  const isTextClip = selectedClip.kind === 'text';
+  const isShapeClip = selectedClip.kind === 'shape';
+  const isBackdropClip = selectedClip.kind === 'backdrop';
+  const isAudioClip = selectedClip.kind === 'audio';
+  const isMediaClip = !isTextClip && !isShapeClip && !isBackdropClip && !isAudioClip;
+
+  const cg = selectedClip.colorGrade;
+  const tf = selectedClip.transform;
+  const tc = selectedClip.textConfig;
+  const sc = selectedClip.shapeConfig;
+  const bc = selectedClip.backdropConfig;
+  const keyframes = [...(selectedClip.keyframes || [])].sort((a, b) => a.time - b.time);
+
+  const activeKeyframe =
+    keyframes.find((k) => k.id === selectedKeyframeId) || keyframes[0] || null;
+
+  const clipLocalTime = Math.max(0, Math.min(selectedClip.duration, currentTime - selectedClip.start));
+
+  const resetCgParam = (key: keyof ColorGrading, defaultVal = 0) => {
+    onUpdateColorGrade(selectedClip.id, { [key]: defaultVal });
+  };
+
+  const filteredFonts = FONT_LIBRARY.filter((f) => {
+    const matchesSearch =
+      f.label.toLowerCase().includes(fontSearch.toLowerCase()) ||
+      f.category.toLowerCase().includes(fontSearch.toLowerCase());
+    const matchesCategory = fontCategory === 'All' || f.category === fontCategory;
+    return matchesSearch && matchesCategory;
+  });
+
+  const fontCategories = ['All', ...FONT_CATEGORIES];
+
+  const handleSavePreset = () => {
+    if (!keyframes.length) return;
+    const cleanName = presetName.trim() || `${selectedClip.name} Motion`;
+    onSaveCustomAnimationPreset(cleanName, selectedClip);
+    setPresetName('');
+    setPresetSavedNotice(true);
+    setTimeout(() => setPresetSavedNotice(false), 1800);
+  };
+
+  return (
+    <aside className="w-80 bg-[#111113] border-l border-white/[0.06] flex flex-col shrink-0 select-none overflow-hidden">
+      {/* Clip Title Header */}
+      <div className="h-10 px-3.5 border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
+        <input
+          type="text"
+          value={selectedClip.name}
+          onChange={(e) => onUpdateClipMeta(selectedClip.id, { name: e.target.value })}
+          className="text-xs font-semibold text-zinc-100 bg-transparent hover:bg-white/[0.04] focus:bg-white/[0.06] px-1.5 py-0.5 rounded outline-none truncate flex-1 border border-transparent focus:border-white/15"
+        />
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => setShowScope((s) => !s)}
+            className={`p-1.5 rounded-md transition-colors ${
+              showScope ? 'bg-white/[0.1] text-white' : 'text-zinc-500 hover:text-zinc-200'
+            }`}
+            title="RGB Parade scope"
+          >
+            <Activity className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            onClick={() => onUpdateClipMeta(selectedClip.id, { muted: !selectedClip.muted })}
+            className={`p-1.5 rounded-md transition-colors ${
+              selectedClip.muted ? 'text-red-400 bg-red-400/10' : 'text-zinc-500 hover:text-zinc-200'
+            }`}
+            title={selectedClip.muted ? 'Unmute clip' : 'Mute clip'}
+          >
+            {selectedClip.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Collapsible RGB Scope Monitor */}
+      {showScope && (
+        <div className="p-2.5 bg-[#09090B] border-b border-white/[0.06] shrink-0">
+          <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 mb-1">
+            <span>RGB PARADE</span>
+            <span>REC.709</span>
+          </div>
+          <canvas
+            ref={scopeCanvasRef}
+            width={280}
+            height={110}
+            className="w-full h-24 rounded border border-white/[0.06] bg-black"
+          />
+        </div>
+      )}
+
+      {/* Segmented Navigation */}
+      <div className="px-3 py-2 border-b border-white/[0.06] shrink-0">
+        {isTextClip && (
+          <div className="grid grid-cols-3 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[11px] font-medium">
+            <button
+              onClick={() => setActiveTab('text')}
+              className={`py-1 rounded-[4px] transition-colors ${
+                activeTab === 'text' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              Style
+            </button>
+            <button
+              onClick={() => setActiveTab('animate')}
+              className={`py-1 rounded-[4px] transition-colors ${
+                activeTab === 'animate' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              Animate
+            </button>
+            <button
+              onClick={() => setActiveTab('transform')}
+              className={`py-1 rounded-[4px] transition-colors ${
+                activeTab === 'transform' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              Transform
+            </button>
+          </div>
+        )}
+
+        {(isShapeClip || isBackdropClip) && (
+          <div className="grid grid-cols-3 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[11px] font-medium">
+            <button
+              onClick={() => setActiveTab(isShapeClip ? 'shape' : 'backdrop')}
+              className={`py-1 rounded-[4px] transition-colors ${
+                activeTab === 'shape' || activeTab === 'backdrop'
+                  ? 'bg-white/[0.12] text-white'
+                  : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              {isShapeClip ? 'Shape' : 'Backdrop'}
+            </button>
+            <button
+              onClick={() => setActiveTab('animate')}
+              className={`py-1 rounded-[4px] transition-colors ${
+                activeTab === 'animate' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              Animate
+            </button>
+            <button
+              onClick={() => setActiveTab('transform')}
+              className={`py-1 rounded-[4px] transition-colors ${
+                activeTab === 'transform' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              Transform
+            </button>
+          </div>
+        )}
+
+        {isAudioClip && (
+          <div className="grid grid-cols-1 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[11px] font-medium">
+            <div className="py-1 rounded-[4px] bg-white/[0.12] text-white text-center">
+              Audio Track Mix
+            </div>
+          </div>
+        )}
+
+        {isMediaClip && (
+          <div className="grid grid-cols-5 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[10.5px] font-medium">
+            {[
+              { id: 'color', label: 'Color' },
+              { id: 'optics', label: 'Optics' },
+              { id: 'lut', label: 'LUT' },
+              { id: 'animate', label: 'Motion' },
+              { id: 'transform', label: 'Frame' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as InspectorTab)}
+                className={`py-1 rounded-[4px] transition-colors ${
+                  activeTab === tab.id ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Inspector Controls Body */}
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-5">
+        {/* CUSTOM KEYFRAME ANIMATION BUILDER */}
+        {activeTab === 'animate' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-semibold text-zinc-200 block">
+                  Custom Keyframe Studio
+                </span>
+                <span className="text-[10px] text-zinc-500 font-mono tabular-nums">
+                  Playhead: {clipLocalTime.toFixed(2)}s / {selectedClip.duration.toFixed(1)}s
+                </span>
+              </div>
+
+              <button
+                onClick={() => onAddKeyframeAtPlayhead(selectedClip.id)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-[11px] transition-colors"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Keyframe</span>
+              </button>
+            </div>
+
+            {/* Quick Custom Animation Generators */}
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-medium text-zinc-500 block">Quick Motion Templates</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'slide')}
+                  className="px-2 py-1.5 rounded bg-[#161619] hover:bg-[#1E1E22] border border-white/[0.06] text-[11px] text-zinc-200 text-left"
+                >
+                  2-Point Slide
+                </button>
+                <button
+                  onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'zoom')}
+                  className="px-2 py-1.5 rounded bg-[#161619] hover:bg-[#1E1E22] border border-white/[0.06] text-[11px] text-zinc-200 text-left"
+                >
+                  Zoom & Fade
+                </button>
+                <button
+                  onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'spin')}
+                  className="px-2 py-1.5 rounded bg-[#161619] hover:bg-[#1E1E22] border border-white/[0.06] text-[11px] text-zinc-200 text-left"
+                >
+                  360° Spin In
+                </button>
+                <button
+                  onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'float')}
+                  className="px-2 py-1.5 rounded bg-[#161619] hover:bg-[#1E1E22] border border-white/[0.06] text-[11px] text-zinc-200 text-left"
+                >
+                  Hover Loop
+                </button>
+              </div>
+            </div>
+
+            {/* Easing & Loop Controls */}
+            <div className="grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-3">
+              <div>
+                <span className="text-[10px] text-zinc-400 block mb-1">Easing Curve</span>
+                <select
+                  value={selectedClip.easing || 'ease-in-out'}
+                  onChange={(e) =>
+                    onUpdateClipMeta(selectedClip.id, { easing: e.target.value as EasingType })
+                  }
+                  className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2 py-1.5 text-[11px] text-zinc-200 outline-none cursor-pointer"
+                >
+                  <option value="linear">Linear</option>
+                  <option value="ease-in">Ease In</option>
+                  <option value="ease-out">Ease Out</option>
+                  <option value="ease-in-out">Ease In-Out</option>
+                  <option value="spring">Elastic Spring</option>
+                  <option value="bounce">Bounce</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col justify-end">
+                <button
+                  onClick={() =>
+                    onUpdateClipMeta(selectedClip.id, { animationLoop: !selectedClip.animationLoop })
+                  }
+                  className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md border text-[11px] font-medium transition-colors ${
+                    selectedClip.animationLoop
+                      ? 'bg-white/[0.12] border-white/25 text-white'
+                      : 'bg-[#0B0B0D] border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <Repeat className="w-3.5 h-3.5" />
+                  <span>Ping-Pong Loop</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Keyframe Timeline List */}
+            {keyframes.length === 0 ? (
+              <div className="p-4 rounded-lg border border-dashed border-white/[0.1] bg-[#0B0B0D] text-center space-y-1.5">
+                <Diamond className="w-4 h-4 text-zinc-500 mx-auto" />
+                <p className="text-xs font-medium text-zinc-300">No keyframes yet</p>
+                <p className="text-[10.5px] text-zinc-500 leading-relaxed">
+                  Move the timeline playhead and click <strong className="text-zinc-300">+ Keyframe</strong> or pick a Quick Motion Template above to build your own animation.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3 border-t border-white/[0.06] pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-zinc-300">
+                    Keyframes ({keyframes.length})
+                  </span>
+                  <button
+                    onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'clear')}
+                    className="text-[10.5px] text-zinc-500 hover:text-red-400 transition-colors"
+                  >
+                    Clear All
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {keyframes.map((kf, idx) => {
+                    const isSelected = activeKeyframe?.id === kf.id;
+                    return (
+                      <button
+                        key={kf.id}
+                        onClick={() => {
+                          setSelectedKeyframeId(kf.id);
+                          onSeek(selectedClip.start + kf.time);
+                        }}
+                        className={`flex items-center gap-1.5 px-2 py-1 rounded text-[10.5px] font-mono border transition-colors ${
+                          isSelected
+                            ? 'bg-cyan-400/15 border-cyan-300/60 text-cyan-200'
+                            : 'bg-[#161619] border-white/[0.08] text-zinc-400 hover:text-white'
+                        }`}
+                      >
+                        <span className="w-1.5 h-1.5 bg-current rotate-45 inline-block" />
+                        <span>#{idx + 1} · {kf.time.toFixed(2)}s</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeKeyframe && (
+                  <div className="p-3 rounded-lg bg-[#0B0B0D] border border-white/[0.08] space-y-2.5">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-white/[0.06]">
+                      <span className="text-[11px] font-semibold text-cyan-200 font-mono">
+                        Keyframe @ {activeKeyframe.time.toFixed(2)}s
+                      </span>
+                      <button
+                        onClick={() => onDeleteKeyframe(selectedClip.id, activeKeyframe.id)}
+                        className="p-1 text-zinc-500 hover:text-red-400 transition-colors"
+                        title="Delete keyframe"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {[
+                      { label: 'Time Offset', key: 'time', min: 0, max: selectedClip.duration, step: 0.05, unit: 's' },
+                      { label: 'Position X', key: 'x', min: -700, max: 700, step: 5, unit: 'px' },
+                      { label: 'Position Y', key: 'y', min: -500, max: 500, step: 5, unit: 'px' },
+                      { label: 'Scale', key: 'scale', min: 0.1, max: 3, step: 0.05, unit: 'x' },
+                      { label: 'Rotation', key: 'rotation', min: -360, max: 360, step: 2, unit: '°' },
+                      { label: 'Opacity', key: 'opacity', min: 0, max: 1, step: 0.05, unit: '' },
+                      { label: 'Motion Blur', key: 'blur', min: 0, max: 24, step: 1, unit: 'px' },
+                    ].map((prop) => {
+                      const val = Number((activeKeyframe as unknown as Record<string, number>)[prop.key] || 0);
+                      return (
+                        <div key={prop.key} className="space-y-1">
+                          <div className="flex justify-between text-[10.5px]">
+                            <span className="text-zinc-400">{prop.label}</span>
+                            <span className="font-mono text-zinc-200 tabular-nums">
+                              {prop.step < 1 ? val.toFixed(2) : Math.round(val)}
+                              {prop.unit}
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={prop.min}
+                            max={prop.max}
+                            step={prop.step}
+                            value={val}
+                            onChange={(e) => {
+                              const nextVal = Number(e.target.value);
+                              onUpdateKeyframe(selectedClip.id, activeKeyframe.id, {
+                                [prop.key]: nextVal,
+                              });
+                              if (prop.key === 'time') {
+                                onSeek(selectedClip.start + nextVal);
+                              }
+                            }}
+                            className="kroma-slider w-full"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Save Custom Animation Preset */}
+                <div className="border-t border-white/[0.06] pt-3 space-y-2">
+                  <span className="text-[10.5px] font-medium text-zinc-400 block">
+                    Save to Sidebar Library
+                  </span>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={presetName}
+                      onChange={(e) => setPresetName(e.target.value)}
+                      placeholder="Preset name..."
+                      className="flex-1 bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2 py-1 text-xs text-white placeholder-zinc-500 outline-none"
+                    />
+                    <button
+                      onClick={handleSavePreset}
+                      className="px-2.5 py-1 rounded-md bg-white/[0.12] hover:bg-white/[0.2] text-white text-xs font-medium flex items-center gap-1 transition-colors"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Save</span>
+                    </button>
+                  </div>
+                  {presetSavedNotice && (
+                    <p className="text-[10.5px] text-emerald-400">
+                      Saved to Animate → Saved in the left rail.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SHAPE EDITOR */}
+        {isShapeClip && sc && activeTab === 'shape' && (
+          <div className="space-y-4">
+            <span className="text-[11px] font-semibold text-zinc-300 block">Shape Properties</span>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <span>Width</span>
+                  <span className="font-mono">{sc.width}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="40"
+                  max="1920"
+                  step="10"
+                  value={sc.width}
+                  onChange={(e) => onUpdateShapeConfig(selectedClip.id, { width: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <span>Height</span>
+                  <span className="font-mono">{sc.height}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="4"
+                  max="1200"
+                  step="10"
+                  value={sc.height}
+                  onChange={(e) => onUpdateShapeConfig(selectedClip.id, { height: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <span className="text-[10px] text-zinc-500 block mb-1">Fill Color</span>
+                <input
+                  type="color"
+                  value={sc.fillColor}
+                  onChange={(e) => onUpdateShapeConfig(selectedClip.id, { fillColor: e.target.value })}
+                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                />
+              </div>
+              <div>
+                <span className="text-[10px] text-zinc-500 block mb-1">Stroke Color</span>
+                <input
+                  type="color"
+                  value={sc.strokeColor}
+                  onChange={(e) => onUpdateShapeConfig(selectedClip.id, { strokeColor: e.target.value })}
+                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <span>Fill Opacity</span>
+                <span className="font-mono">{Math.round(sc.fillOpacity * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={sc.fillOpacity}
+                onChange={(e) => onUpdateShapeConfig(selectedClip.id, { fillOpacity: Number(e.target.value) })}
+                className="kroma-slider w-full"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <span>Stroke Width</span>
+                <span className="font-mono">{sc.strokeWidth}px</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="24"
+                value={sc.strokeWidth}
+                onChange={(e) => onUpdateShapeConfig(selectedClip.id, { strokeWidth: Number(e.target.value) })}
+                className="kroma-slider w-full"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <span>Corner Radius</span>
+                <span className="font-mono">{sc.cornerRadius}px</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="200"
+                value={sc.cornerRadius}
+                onChange={(e) => onUpdateShapeConfig(selectedClip.id, { cornerRadius: Number(e.target.value) })}
+                className="kroma-slider w-full"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* BACKDROP EDITOR */}
+        {isBackdropClip && bc && activeTab === 'backdrop' && (
+          <div className="space-y-4">
+            <span className="text-[11px] font-semibold text-zinc-300 block">Gradient Backdrop</span>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <span className="text-[10px] text-zinc-500 block mb-1">Color 1</span>
+                <input
+                  type="color"
+                  value={bc.color1}
+                  onChange={(e) => onUpdateBackdropConfig(selectedClip.id, { color1: e.target.value })}
+                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                />
+              </div>
+              <div>
+                <span className="text-[10px] text-zinc-500 block mb-1">Color 2</span>
+                <input
+                  type="color"
+                  value={bc.color2}
+                  onChange={(e) => onUpdateBackdropConfig(selectedClip.id, { color2: e.target.value })}
+                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <span>Angle</span>
+                <span className="font-mono">{bc.angle}°</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="360"
+                value={bc.angle}
+                onChange={(e) => onUpdateBackdropConfig(selectedClip.id, { angle: Number(e.target.value) })}
+                className="kroma-slider w-full"
+              />
+            </div>
+
+            <button
+              onClick={() => onUpdateBackdropConfig(selectedClip.id, { radial: !bc.radial })}
+              className={`w-full py-1.5 rounded-md border text-xs font-medium transition-colors ${
+                bc.radial
+                  ? 'bg-white/[0.12] border-white/25 text-white'
+                  : 'bg-[#0B0B0D] border-white/[0.08] text-zinc-400'
+              }`}
+            >
+              {bc.radial ? 'Radial Gradient (Active)' : 'Switch to Radial Gradient'}
+            </button>
+          </div>
+        )}
+
+        {/* AUDIO TRACK MIXER */}
+        {isAudioClip && activeTab === 'audio' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-zinc-300">Sound Level</span>
+              <button
+                onClick={() => onUpdateClipMeta(selectedClip.id, { muted: !selectedClip.muted })}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors ${
+                  selectedClip.muted
+                    ? 'bg-red-500/15 border-red-500/30 text-red-400'
+                    : 'bg-[#161619] border-white/[0.08] text-zinc-200 hover:text-white'
+                }`}
+              >
+                {selectedClip.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                <span>{selectedClip.muted ? 'Muted' : 'Active'}</span>
+              </button>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                <span>Clip Volume</span>
+                <span className="font-mono text-zinc-200 tabular-nums">
+                  {Math.round((selectedClip.muted ? 0 : (selectedClip.volume ?? 1)) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.02"
+                value={selectedClip.muted ? 0 : (selectedClip.volume ?? 1)}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  onUpdateClipMeta(selectedClip.id, {
+                    volume: val,
+                    muted: val === 0,
+                  });
+                }}
+                className="kroma-slider w-full"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-3">
+              <div>
+                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <span>Fade In</span>
+                  <span className="font-mono">{(tf.fadeIn || 0).toFixed(1)}s</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="3"
+                  step="0.1"
+                  value={tf.fadeIn || 0}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { fadeIn: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <span>Fade Out</span>
+                  <span className="font-mono">{(tf.fadeOut || 0).toFixed(1)}s</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="3"
+                  step="0.1"
+                  value={tf.fadeOut || 0}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { fadeOut: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-white/[0.06] pt-3 space-y-1.5 text-[11px] text-zinc-400">
+              <div className="flex justify-between">
+                <span>Source</span>
+                <span className="font-mono text-zinc-200">
+                  {selectedClip.mediaUrl ? 'Imported Media Audio' : 'Built-in Soundscape'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Duration</span>
+                <span className="font-mono text-zinc-200">{selectedClip.duration.toFixed(1)}s</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Start Time</span>
+                <span className="font-mono text-zinc-200">{selectedClip.start.toFixed(1)}s</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* COLOR GRADING + CREATIVE FILTERS */}
+        {activeTab === 'color' && isMediaClip && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-zinc-300">Light & White Balance</span>
+              <button
+                onClick={() =>
+                  onUpdateColorGrade(selectedClip.id, {
+                    exposure: 0,
+                    contrast: 0,
+                    highlights: 0,
+                    shadows: 0,
+                    temperature: 0,
+                    tint: 0,
+                    saturation: 0,
+                    hueRotate: 0,
+                    sepia: 0,
+                    invert: 0,
+                    blur: 0,
+                  })
+                }
+                className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1 transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                { key: 'temperature', label: 'Temperature', min: -100, max: 100, unit: '' },
+                { key: 'tint', label: 'Tint', min: -100, max: 100, unit: '' },
+                { key: 'saturation', label: 'Saturation', min: -100, max: 100, unit: '%' },
+                { key: 'exposure', label: 'Exposure', min: -100, max: 100, unit: '' },
+                { key: 'contrast', label: 'Contrast', min: -100, max: 100, unit: '' },
+                { key: 'highlights', label: 'Highlights', min: -100, max: 100, unit: '' },
+                { key: 'shadows', label: 'Shadows', min: -100, max: 100, unit: '' },
+              ].map((slider) => {
+                const val = (cg as unknown as Record<string, number>)[slider.key] || 0;
+                return (
+                  <div key={slider.key} className="space-y-1.5">
+                    <div className="flex justify-between text-[11px]">
+                      <span
+                        onDoubleClick={() => resetCgParam(slider.key as keyof ColorGrading, 0)}
+                        className="text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                        title="Double-click to reset"
+                      >
+                        {slider.label}
+                      </span>
+                      <span className="font-mono text-zinc-200 tabular-nums">
+                        {val > 0 ? `+${val}` : val}
+                        {slider.unit}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={slider.min}
+                      max={slider.max}
+                      value={val}
+                      onChange={(e) =>
+                        onUpdateColorGrade(selectedClip.id, { [slider.key]: Number(e.target.value) })
+                      }
+                      className="kroma-slider w-full"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="border-t border-white/[0.06] pt-4 space-y-3">
+              <span className="text-[11px] font-semibold text-zinc-300 block">Creative Filters</span>
+              {[
+                { key: 'hueRotate', label: 'Hue Rotate', min: -180, max: 180, unit: '°' },
+                { key: 'sepia', label: 'Sepia Tone', min: 0, max: 100, unit: '%' },
+                { key: 'blur', label: 'Gaussian Blur', min: 0, max: 30, unit: 'px' },
+                { key: 'invert', label: 'Negative Invert', min: 0, max: 100, unit: '%' },
+              ].map((slider) => {
+                const val = (cg as unknown as Record<string, number>)[slider.key] || 0;
+                return (
+                  <div key={slider.key} className="space-y-1.5">
+                    <div className="flex justify-between text-[11px]">
+                      <span
+                        onDoubleClick={() => resetCgParam(slider.key as keyof ColorGrading, 0)}
+                        className="text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                      >
+                        {slider.label}
+                      </span>
+                      <span className="font-mono text-zinc-200 tabular-nums">
+                        {val}
+                        {slider.unit}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={slider.min}
+                      max={slider.max}
+                      value={val}
+                      onChange={(e) =>
+                        onUpdateColorGrade(selectedClip.id, { [slider.key]: Number(e.target.value) })
+                      }
+                      className="kroma-slider w-full"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* OPTICS */}
+        {activeTab === 'optics' && isMediaClip && (
+          <div className="space-y-4">
+            <span className="text-[11px] font-semibold text-zinc-300 block">Cinema Optics & Film Texture</span>
+            {[
+              { key: 'bloom', label: 'Pro-Mist Diffusion', desc: 'Soft highlight glow' },
+              { key: 'halation', label: '35mm Halation', desc: 'Warm edge bleed around contrast' },
+              { key: 'chromaticAberration', label: 'Lens Dispersion', desc: 'RGB chromatic edge split' },
+              { key: 'grain', label: 'Film Grain', desc: 'Analog 35mm texture' },
+              { key: 'vignette', label: 'Vignette', desc: 'Subtle corner darkening' },
+            ].map((item) => {
+              const val = (cg as unknown as Record<string, number>)[item.key] || 0;
+              return (
+                <div key={item.key} className="space-y-1.5 pb-3 border-b border-white/[0.05] last:border-b-0">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-zinc-200 font-medium">{item.label}</span>
+                    <span className="font-mono text-zinc-300 tabular-nums">{val}%</span>
+                  </div>
+                  <p className="text-[10px] text-zinc-500">{item.desc}</p>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={val}
+                    onChange={(e) =>
+                      onUpdateColorGrade(selectedClip.id, { [item.key]: Number(e.target.value) })
+                    }
+                    className="kroma-slider w-full"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* FILM LUTS */}
+        {activeTab === 'lut' && isMediaClip && (
+          <div className="space-y-1.5">
+            {FILM_LUTS.map((lut) => {
+              const isActive = cg.lut === lut.id;
+              return (
+                <button
+                  key={lut.id}
+                  onClick={() => onUpdateColorGrade(selectedClip.id, lut.settings)}
+                  className={`w-full flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors ${
+                    isActive
+                      ? 'border-white/30 bg-white/[0.08]'
+                      : 'border-white/[0.05] hover:border-white/15 bg-[#161619]'
+                  }`}
+                >
+                  <div
+                    className="w-7 h-7 rounded shrink-0 border border-white/10"
+                    style={{ background: lut.previewGradient }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-xs font-medium truncate ${isActive ? 'text-white' : 'text-zinc-200'}`}>
+                      {lut.name}
+                    </p>
+                    <p className="text-[10px] text-zinc-500 truncate">{lut.subtitle}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* RICH TYPOGRAPHY CONFIG */}
+        {isTextClip && tc && activeTab === 'text' && (
+          <div className="space-y-4">
+            <div>
+              <span className="text-[11px] font-medium text-zinc-400 block mb-1.5">Text Content (Enter for new line)</span>
+              <textarea
+                value={tc.text}
+                onChange={(e) => onUpdateTextConfig(selectedClip.id, { text: e.target.value })}
+                rows={3}
+                className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md p-2 text-xs text-white outline-none focus:border-white/25 resize-none"
+              />
+            </div>
+
+            {/* 102 Font Browser Trigger */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-zinc-400">Font Family ({FONT_LIBRARY.length} fonts)</span>
+              </div>
+              <button
+                onClick={() => setShowFontPicker((p) => !p)}
+                className="w-full px-2.5 py-2 rounded-md bg-[#0B0B0D] border border-white/[0.08] hover:border-white/20 flex items-center justify-between text-left transition-colors"
+              >
+                <span
+                  className="text-sm text-white truncate"
+                  style={{ fontFamily: `"${tc.fontFamily}", sans-serif` }}
+                >
+                  {tc.fontFamily}
+                </span>
+                {showFontPicker ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                )}
+              </button>
+
+              {showFontPicker && (
+                <div className="bg-[#09090B] border border-white/[0.1] rounded-lg p-2 space-y-2">
+                  <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#141417] border border-white/[0.06]">
+                    <Search className="w-3 h-3 text-zinc-500 shrink-0" />
+                    <input
+                      type="text"
+                      value={fontSearch}
+                      onChange={(e) => setFontSearch(e.target.value)}
+                      placeholder={`Search ${FONT_LIBRARY.length} fonts...`}
+                      className="w-full bg-transparent text-[11px] text-white outline-none placeholder-zinc-500"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-1">
+                    {fontCategories.map((cat) => (
+                      <button
+                        key={cat}
+                        onClick={() => setFontCategory(cat)}
+                        className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                          fontCategory === cat
+                            ? 'bg-white text-zinc-950 font-semibold'
+                            : 'bg-[#141417] text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                    {filteredFonts.map((font) => {
+                      const isCurrent = tc.fontFamily === font.family;
+                      return (
+                        <button
+                          key={font.family}
+                          onClick={() => {
+                            onUpdateTextConfig(selectedClip.id, { fontFamily: font.family });
+                            setShowFontPicker(false);
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded flex items-center justify-between text-left transition-colors ${
+                            isCurrent
+                              ? 'bg-white/[0.12] text-white'
+                              : 'hover:bg-white/[0.05] text-zinc-300'
+                          }`}
+                        >
+                          <span
+                            className="text-sm truncate"
+                            style={{ fontFamily: `"${font.family}", sans-serif` }}
+                          >
+                            {font.label}
+                          </span>
+                          <span className="text-[9px] text-zinc-500 shrink-0 ml-2">
+                            {font.category.split(' ')[0]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={tc.fontWeight}
+                onChange={(e) => onUpdateTextConfig(selectedClip.id, { fontWeight: e.target.value as TextLayer['fontWeight'] })}
+                className="bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2 py-1.5 text-[11px] text-zinc-200 outline-none cursor-pointer"
+                title="Font weight"
+              >
+                <option value="400">Regular (400)</option>
+                <option value="500">Medium (500)</option>
+                <option value="600">SemiBold (600)</option>
+                <option value="700">Bold (700)</option>
+                <option value="800">ExtraBold (800)</option>
+                <option value="900">Black (900)</option>
+              </select>
+
+              <div className="flex items-center bg-[#0B0B0D] border border-white/[0.08] rounded-md p-0.5">
+                <button
+                  onClick={() =>
+                    onUpdateTextConfig(selectedClip.id, {
+                      fontStyle: tc.fontStyle === 'italic' ? 'normal' : 'italic',
+                    })
+                  }
+                  className={`flex-1 py-1 flex items-center justify-center rounded text-[11px] transition-colors ${
+                    tc.fontStyle === 'italic' ? 'bg-white/[0.14] text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                  title="Italic"
+                >
+                  <Italic className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() =>
+                    onUpdateTextConfig(selectedClip.id, {
+                      textTransform: tc.textTransform === 'uppercase' ? 'none' : 'uppercase',
+                    })
+                  }
+                  className={`flex-1 py-1 flex items-center justify-center rounded text-[10px] font-mono font-bold transition-colors ${
+                    tc.textTransform === 'uppercase' ? 'bg-white/[0.14] text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                  title="Uppercase"
+                >
+                  AA
+                </button>
+                <button
+                  onClick={() =>
+                    onUpdateTextConfig(selectedClip.id, {
+                      textAlign: tc.textAlign === 'left' ? 'center' : tc.textAlign === 'center' ? 'right' : 'left',
+                    })
+                  }
+                  className="flex-1 py-1 flex items-center justify-center rounded text-zinc-300 hover:bg-white/[0.08]"
+                  title="Alignment"
+                >
+                  {tc.textAlign === 'left' && <AlignLeft className="w-3.5 h-3.5" />}
+                  {tc.textAlign === 'center' && <AlignCenter className="w-3.5 h-3.5" />}
+                  {tc.textAlign === 'right' && <AlignRight className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3 border-t border-white/[0.06] pt-3">
+              <div>
+                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                  <span>Font Size</span>
+                  <span className="font-mono text-zinc-200 tabular-nums">{tc.fontSize}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="14"
+                  max="150"
+                  value={tc.fontSize}
+                  onChange={(e) => onUpdateTextConfig(selectedClip.id, { fontSize: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                  <span>Letter Spacing</span>
+                  <span className="font-mono text-zinc-200 tabular-nums">{tc.letterSpacing || 0}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="-4"
+                  max="32"
+                  value={tc.letterSpacing || 0}
+                  onChange={(e) => onUpdateTextConfig(selectedClip.id, { letterSpacing: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                  <span>Line Height</span>
+                  <span className="font-mono text-zinc-200 tabular-nums">{(tc.lineHeight || 1.2).toFixed(1)}</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.8"
+                  max="2.2"
+                  step="0.1"
+                  value={tc.lineHeight || 1.2}
+                  onChange={(e) => onUpdateTextConfig(selectedClip.id, { lineHeight: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5 border-t border-white/[0.06] pt-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-zinc-300">Fill & Gradient</span>
+                <button
+                  onClick={() =>
+                    onUpdateTextConfig(selectedClip.id, {
+                      gradientEnabled: !tc.gradientEnabled,
+                      gradientColor2: tc.gradientColor2 || '#38BDF8',
+                    })
+                  }
+                  className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-colors ${
+                    tc.gradientEnabled
+                      ? 'bg-white text-zinc-950 border-white'
+                      : 'border-white/[0.1] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Gradient
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="text-[10px] text-zinc-500 block mb-1">Primary Color</span>
+                  <input
+                    type="color"
+                    value={tc.color}
+                    onChange={(e) => onUpdateTextConfig(selectedClip.id, { color: e.target.value })}
+                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                  />
+                </div>
+                {tc.gradientEnabled ? (
+                  <div>
+                    <span className="text-[10px] text-zinc-500 block mb-1">Second Color</span>
+                    <input
+                      type="color"
+                      value={tc.gradientColor2 || '#38BDF8'}
+                      onChange={(e) => onUpdateTextConfig(selectedClip.id, { gradientColor2: e.target.value })}
+                      className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <span className="text-[10px] text-zinc-500 block mb-1">Stroke Color</span>
+                    <input
+                      type="color"
+                      value={tc.strokeColor}
+                      onChange={(e) => onUpdateTextConfig(selectedClip.id, { strokeColor: e.target.value })}
+                      className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                  <span>Outline Width</span>
+                  <span className="font-mono text-zinc-200 tabular-nums">{tc.strokeWidth}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="12"
+                  value={tc.strokeWidth}
+                  onChange={(e) => onUpdateTextConfig(selectedClip.id, { strokeWidth: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5 border-t border-white/[0.06] pt-3">
+              <span className="text-[11px] font-semibold text-zinc-300 block">Background Plate</span>
+              <div className="grid grid-cols-2 gap-2 items-center">
+                <div>
+                  <span className="text-[10px] text-zinc-500 block mb-1">Plate Color</span>
+                  <input
+                    type="color"
+                    value={tc.backgroundColor || '#09090B'}
+                    onChange={(e) => onUpdateTextConfig(selectedClip.id, { backgroundColor: e.target.value })}
+                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                    <span>Opacity</span>
+                    <span className="font-mono">{Math.round((tc.backgroundOpacity || 0) * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={tc.backgroundOpacity || 0}
+                    onChange={(e) =>
+                      onUpdateTextConfig(selectedClip.id, {
+                        backgroundOpacity: Number(e.target.value),
+                        backgroundColor: tc.backgroundColor || '#09090B',
+                      })
+                    }
+                    className="kroma-slider w-full"
+                  />
+                </div>
+              </div>
+
+              {(tc.backgroundOpacity || 0) > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                      <span>Padding</span>
+                      <span className="font-mono">{tc.backgroundPadding ?? 12}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="4"
+                      max="36"
+                      value={tc.backgroundPadding ?? 12}
+                      onChange={(e) => onUpdateTextConfig(selectedClip.id, { backgroundPadding: Number(e.target.value) })}
+                      className="kroma-slider w-full"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                      <span>Radius</span>
+                      <span className="font-mono">{tc.backgroundRadius ?? 6}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="28"
+                      value={tc.backgroundRadius ?? 6}
+                      onChange={(e) => onUpdateTextConfig(selectedClip.id, { backgroundRadius: Number(e.target.value) })}
+                      className="kroma-slider w-full"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2.5 border-t border-white/[0.06] pt-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                    <span>Drop Shadow</span>
+                    <span className="font-mono">{tc.shadowBlur || 0}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="40"
+                    value={tc.shadowBlur || 0}
+                    onChange={(e) => onUpdateTextConfig(selectedClip.id, { shadowBlur: Number(e.target.value) })}
+                    className="kroma-slider w-full"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                    <span>Neon Glow</span>
+                    <span className="font-mono">{tc.glow || 0}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="40"
+                    value={tc.glow || 0}
+                    onChange={(e) => onUpdateTextConfig(selectedClip.id, { glow: Number(e.target.value) })}
+                    className="kroma-slider w-full"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="text-[11px] font-medium text-zinc-400 block mb-1.5">Entrance Animation</span>
+                <select
+                  value={tc.animation}
+                  onChange={(e) => onUpdateTextConfig(selectedClip.id, { animation: e.target.value as TextAnimation })}
+                  className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md p-2 text-xs text-zinc-200 outline-none cursor-pointer"
+                >
+                  <option value="none">None (Static)</option>
+                  <option value="fade">Fade In</option>
+                  <option value="slide_up">Slide Up</option>
+                  <option value="slide_down">Drop Down</option>
+                  <option value="slide_left">Slide Left</option>
+                  <option value="slide_right">Slide Right</option>
+                  <option value="zoom_in">Zoom In</option>
+                  <option value="zoom_out">Zoom Out</option>
+                  <option value="spin_in">Spin & Scale In</option>
+                  <option value="typewriter">Typewriter</option>
+                  <option value="pop">Kinetic Pop</option>
+                  <option value="bounce">Elastic Bounce</option>
+                  <option value="glitch">Digital Glitch</option>
+                  <option value="neon">Neon Flicker</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TRANSFORM, BLEND MODES, CORNER RADIUS & MOTION */}
+        {activeTab === 'transform' && (
+          <div className="space-y-4">
+            <div className="space-y-3">
+              <div>
+                <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                  <span>Scale</span>
+                  <span className="font-mono text-zinc-200 tabular-nums">{Math.round(tf.scale * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.2"
+                  max="3.0"
+                  step="0.05"
+                  value={tf.scale}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { scale: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                  <span>Rotation</span>
+                  <span className="font-mono text-zinc-200 tabular-nums">{tf.rotation}°</span>
+                </div>
+                <input
+                  type="range"
+                  min="-180"
+                  max="180"
+                  value={tf.rotation}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { rotation: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                  <span>Opacity</span>
+                  <span className="font-mono text-zinc-200 tabular-nums">{Math.round(tf.opacity * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={tf.opacity}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { opacity: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+
+              {isMediaClip && (
+                <div>
+                  <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                    <span>Corner Radius</span>
+                    <span className="font-mono text-zinc-200 tabular-nums">{tf.cornerRadius || 0}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="250"
+                    step="2"
+                    value={tf.cornerRadius || 0}
+                    onChange={(e) => onUpdateTransform(selectedClip.id, { cornerRadius: Number(e.target.value) })}
+                    className="kroma-slider w-full"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 border-t border-white/[0.06] pt-3">
+              <div>
+                <span className="text-[11px] font-medium text-zinc-400 block mb-1">Blend Mode</span>
+                <select
+                  value={tf.blendMode || 'source-over'}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { blendMode: e.target.value as BlendMode })}
+                  className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md p-2 text-xs text-zinc-200 outline-none cursor-pointer"
+                >
+                  <option value="source-over">Normal</option>
+                  <option value="screen">Screen</option>
+                  <option value="multiply">Multiply</option>
+                  <option value="overlay">Overlay</option>
+                  <option value="lighten">Lighten</option>
+                  <option value="darken">Darken</option>
+                  <option value="difference">Difference</option>
+                </select>
+              </div>
+
+              <div>
+                <span className="text-[11px] font-medium text-zinc-400 block mb-1">Camera Motion</span>
+                <select
+                  value={tf.motionEffect || 'none'}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { motionEffect: e.target.value as MotionEffect })}
+                  className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md p-2 text-xs text-zinc-200 outline-none cursor-pointer"
+                >
+                  <option value="none">Static</option>
+                  <option value="ken_burns_in">Ken Burns Zoom In</option>
+                  <option value="ken_burns_out">Ken Burns Zoom Out</option>
+                  <option value="pan_left">Dolly Pan Left</option>
+                  <option value="pan_right">Dolly Pan Right</option>
+                  <option value="float">Smooth Float</option>
+                  <option value="pulse">Breathing Pulse</option>
+                  <option value="handheld">Handheld Rig</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-3">
+              <div>
+                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <span>Fade In</span>
+                  <span className="font-mono">{(tf.fadeIn || 0).toFixed(1)}s</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.1"
+                  value={tf.fadeIn || 0}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { fadeIn: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <span>Fade Out</span>
+                  <span className="font-mono">{(tf.fadeOut || 0).toFixed(1)}s</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.1"
+                  value={tf.fadeOut || 0}
+                  onChange={(e) => onUpdateTransform(selectedClip.id, { fadeOut: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-2 border-t border-white/[0.06]">
+              <button
+                onClick={() => onUpdateTransform(selectedClip.id, { flipX: !tf.flipX })}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md border text-xs font-medium transition-colors ${
+                  tf.flipX ? 'border-white/30 bg-white/[0.1] text-white' : 'border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <FlipHorizontal className="w-3.5 h-3.5" />
+                Flip X
+              </button>
+              <button
+                onClick={() => onUpdateTransform(selectedClip.id, { flipY: !tf.flipY })}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md border text-xs font-medium transition-colors ${
+                  tf.flipY ? 'border-white/30 bg-white/[0.1] text-white' : 'border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <FlipVertical className="w-3.5 h-3.5" />
+                Flip Y
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};
