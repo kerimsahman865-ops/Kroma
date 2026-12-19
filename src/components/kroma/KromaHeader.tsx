@@ -68,10 +68,11 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
           className="flex items-center gap-2 shrink-0 pl-1 pr-1.5 py-1 rounded-md hover:bg-white/[0.05] transition-colors cursor-pointer"
           title="Back to Projects"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-white shrink-0">
-            <rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor" strokeWidth="1.75" />
-            <path d="M9 7V17M9 12L15.5 7M11.5 10.5L16 17" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <img
+            src="./pwa-192x192.png"
+            alt="Kroma"
+            className="w-5 h-5 rounded-md shrink-0"
+          />
           <span className="font-semibold tracking-tight text-zinc-100 text-[13px] whitespace-nowrap">
             Kroma
           </span>

@@ -475,16 +475,11 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
         {/* Clean Top Bar: Kroma + Download */}
         <header className="relative z-10 h-14 bg-[#09090B]/85 backdrop-blur-md border-b border-white/[0.07] px-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-white shrink-0">
-              <rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor" strokeWidth="1.75" />
-              <path
-                d="M9 7V17M9 12L15.5 7M11.5 10.5L16 17"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <img
+              src="./pwa-192x192.png"
+              alt="Kroma"
+              className="w-7 h-7 rounded-lg shrink-0 shadow-md"
+            />
             <span className="font-semibold tracking-tight text-white text-base">Kroma</span>
           </div>
 
