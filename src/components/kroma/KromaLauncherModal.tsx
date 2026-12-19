@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import kromaIconUrl from '../../assets/kroma-icon.png';
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -60,7 +61,7 @@ const STUDIO_APPS: LauncherAppDef[] = [
     accentBorderHover: 'hover:border-sky-400/40',
     icon: <Film className="w-4 h-4" />,
     highlights: ['Multi-track T1 / V2 / V1 / A1', 'Drag, trim & razor split', 'Corner resize & rotate'],
-    cacheAssets: ['/', '/manifest.webmanifest'],
+    cacheAssets: ['./', './manifest.webmanifest'],
   },
   {
     id: 'effect',
@@ -74,7 +75,7 @@ const STUDIO_APPS: LauncherAppDef[] = [
     accentBorderHover: 'hover:border-violet-400/40',
     icon: <Sparkles className="w-4 h-4" />,
     highlights: ['Keyframe timeline & easing', '102 Google Fonts & kinetic text', 'Halation, glow & lens FX'],
-    cacheAssets: ['/'],
+    cacheAssets: ['./'],
   },
   {
     id: 'photo',
@@ -88,7 +89,7 @@ const STUDIO_APPS: LauncherAppDef[] = [
     accentBorderHover: 'hover:border-amber-400/40',
     icon: <Sliders className="w-4 h-4" />,
     highlights: ['Images-only canvas & layers', '12 cinema LUTs & grading', 'PNG / JPEG export'],
-    cacheAssets: ['/'],
+    cacheAssets: ['./'],
   },
 ];
 
@@ -273,7 +274,9 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
   if (!isOpen && !standalone) return null;
 
   const runningDesktopApp = isElectronDesktop();
-  const installedCount = Object.values(installedApps).filter(Boolean).length;
+  const isInstalledForApp = (appId: StudioAppId) =>
+    runningDesktopApp || Boolean(installedApps[appId]);
+  const installedCount = STUDIO_APPS.filter((a) => isInstalledForApp(a.id)).length;
 
   const persistInstalled = (next: Record<string, boolean>) => {
     setInstalledApps(next);
@@ -287,22 +290,26 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
   const handleDownloadApp = async (app: LauncherAppDef) => {
     if (downloadingAppId) return;
     setDownloadingAppId(app.id);
-    setAppProgress(15);
+    setAppProgress(18);
 
-    const cacheTask = cacheBundleAssets(`kroma-app-${app.id}-v1`, app.cacheAssets);
+    try {
+      const cacheTask = cacheBundleAssets(`kroma-app-${app.id}-v1`, app.cacheAssets);
+      const timeoutTask = new Promise<void>((resolve) => setTimeout(resolve, 1200));
 
-    for (const pct of [38, 66, 89]) {
-      await new Promise((r) => setTimeout(r, 150));
-      setAppProgress(pct);
+      for (const pct of [42, 68, 90]) {
+        await new Promise((r) => setTimeout(r, 140));
+        setAppProgress(pct);
+      }
+
+      await Promise.race([cacheTask, timeoutTask]);
+      setAppProgress(100);
+
+      const next = { ...installedApps, [app.id]: true };
+      persistInstalled(next);
+    } finally {
+      setDownloadingAppId(null);
+      setAppProgress(0);
     }
-
-    await cacheTask;
-    setAppProgress(100);
-
-    const next = { ...installedApps, [app.id]: true };
-    persistInstalled(next);
-    setDownloadingAppId(null);
-    setAppProgress(0);
   };
 
   const handleRemoveApp = (appId: string) => {
@@ -342,7 +349,7 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
   };
 
   const renderCard = (app: LauncherAppDef) => {
-    const isAppInstalled = Boolean(installedApps[app.id]);
+    const isAppInstalled = isInstalledForApp(app.id);
     const isDownloadingThis = downloadingAppId === app.id;
 
     return (
@@ -424,14 +431,16 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
                 <Play className="w-3.5 h-3.5 fill-zinc-950" />
                 <span>Open</span>
               </button>
-              <button
-                type="button"
-                onClick={() => handleRemoveApp(app.id)}
-                className="p-2 rounded-lg bg-[#0B0B0D] border border-white/[0.08] text-zinc-500 hover:text-red-400 hover:border-red-500/30 transition-colors cursor-pointer"
-                title={`Uninstall ${app.name}`}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              {!runningDesktopApp && (
+                <button
+                  type="button"
+                  onClick={() => handleRemoveApp(app.id)}
+                  className="p-2 rounded-lg bg-[#0B0B0D] border border-white/[0.08] text-zinc-500 hover:text-red-400 hover:border-red-500/30 transition-colors cursor-pointer"
+                  title={`Uninstall ${app.name}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           ) : (
             <div className="flex items-center gap-2">
@@ -476,7 +485,7 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
         <header className="relative z-10 h-14 bg-[#09090B]/85 backdrop-blur-md border-b border-white/[0.07] px-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <img
-              src="./pwa-192x192.png"
+              src={kromaIconUrl}
               alt="Kroma"
               className="w-7 h-7 rounded-lg shrink-0 shadow-md"
             />

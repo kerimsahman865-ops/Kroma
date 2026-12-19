@@ -45,6 +45,7 @@
     "files": [
       "dist/**/*",
       "electron-main.cjs",
+      "public/kroma.ico",
       "public/pwa-512x512.png"
     ],
     "directories": {
@@ -52,7 +53,7 @@
     },
     "win": {
       "target": "nsis",
-      "icon": "public/pwa-512x512.png"
+      "icon": "public/kroma.ico"
     },
     "nsis": {
       "oneClick": false,

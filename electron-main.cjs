@@ -70,7 +70,9 @@ function startStaticServer(distDir) {
 
 async function createWindow() {
   const distDir = path.join(__dirname, 'dist');
-  const iconPath = path.join(__dirname, 'public', 'pwa-512x512.png');
+  const icoPath = path.join(__dirname, 'public', 'kroma.ico');
+  const pngPath = path.join(__dirname, 'public', 'pwa-512x512.png');
+  const iconPath = fs.existsSync(icoPath) ? icoPath : pngPath;
   const url = await startStaticServer(distDir);
 
   const win = new BrowserWindow({

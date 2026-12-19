@@ -2,6 +2,7 @@ import React from 'react';
 import { AspectRatio, DeviceMode } from '../../types/kroma';
 import { ASPECT_RATIOS } from '../../utils/kromaPresets';
 import { StudioAppId } from './KromaLauncherModal';
+import kromaIconUrl from '../../assets/kroma-icon.png';
 import {
   Download,
   RotateCcw,
@@ -69,7 +70,7 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
           title="Back to Projects"
         >
           <img
-            src="./pwa-192x192.png"
+            src={kromaIconUrl}
             alt="Kroma"
             className="w-5 h-5 rounded-md shrink-0"
           />
