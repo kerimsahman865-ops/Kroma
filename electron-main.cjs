@@ -3,6 +3,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+const FIXED_PORT = 47123;
+const MAX_PROJECTS_BYTES = 25 * 1024 * 1024;
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -27,45 +30,146 @@ const MIME_TYPES = {
 
 let server = null;
 
-function startStaticServer(distDir) {
+function getProjectsFilePath() {
+  return path.join(app.getPath('userData'), 'kroma-projects.json');
+}
+
+function readProjectsFromDisk() {
+  try {
+    const filePath = getProjectsFilePath();
+    if (!fs.existsSync(filePath)) return '[]';
+    const raw = fs.readFileSync(filePath, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? JSON.stringify(parsed) : '[]';
+  } catch {
+    return '[]';
+  }
+}
+
+function writeProjectsToDisk(rawBody) {
+  const parsed = JSON.parse(rawBody);
+  if (!Array.isArray(parsed)) {
+    throw new Error('Invalid projects payload');
+  }
+  const filePath = getProjectsFilePath();
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const tmpPath = `${filePath}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(parsed), 'utf-8');
+  fs.renameSync(tmpPath, filePath);
+}
+
+function listenOnPort(srv, port) {
+  return new Promise((resolve, reject) => {
+    const onError = (err) => {
+      srv.removeListener('listening', onListening);
+      reject(err);
+    };
+    const onListening = () => {
+      srv.removeListener('error', onError);
+      const addr = srv.address();
+      resolve(addr.port);
+    };
+    srv.once('error', onError);
+    srv.once('listening', onListening);
+    srv.listen(port, '127.0.0.1');
+  });
+}
+
+async function startStaticServer(distDir) {
   const safeRoot = path.resolve(distDir);
 
-  return new Promise((resolve, reject) => {
-    server = http.createServer((req, res) => {
-      const urlPath = (req.url || '/').split('?')[0];
-      let decoded = '/';
-      try {
-        decoded = decodeURIComponent(urlPath);
-      } catch {
-        decoded = '/';
-      }
+  server = http.createServer((req, res) => {
+    const urlPath = (req.url || '/').split('?')[0];
 
-      const relPath = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
-      let filePath = path.resolve(safeRoot, relPath);
-
-      if (!filePath.startsWith(safeRoot + path.sep) && filePath !== safeRoot) {
-        res.writeHead(403);
-        res.end('Forbidden');
+    // Persistent local disk storage endpoints for Kroma projects
+    if (urlPath === '/__kroma/projects') {
+      if (req.method === 'GET') {
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(readProjectsFromDisk());
         return;
       }
 
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        filePath = path.join(safeRoot, 'index.html');
+      if (req.method === 'PUT' || req.method === 'POST') {
+        const chunks = [];
+        let totalBytes = 0;
+        let aborted = false;
+
+        req.on('data', (chunk) => {
+          totalBytes += chunk.length;
+          if (totalBytes > MAX_PROJECTS_BYTES) {
+            aborted = true;
+            res.writeHead(413, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Payload too large' }));
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+
+        req.on('end', () => {
+          if (aborted) return;
+          try {
+            const body = Buffer.concat(chunks).toString('utf-8');
+            writeProjectsToDisk(body);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true }));
+          } catch {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Invalid JSON' }));
+          }
+        });
+        return;
       }
 
-      const ext = path.extname(filePath).toLowerCase();
-      res.writeHead(200, {
-        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      });
-      fs.createReadStream(filePath).pipe(res);
-    });
+      res.writeHead(405);
+      res.end('Method Not Allowed');
+      return;
+    }
 
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address();
-      resolve(`http://127.0.0.1:${addr.port}`);
+    let decoded = '/';
+    try {
+      decoded = decodeURIComponent(urlPath);
+    } catch {
+      decoded = '/';
+    }
+
+    const relPath = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+    let filePath = path.resolve(safeRoot, relPath);
+
+    if (!filePath.startsWith(safeRoot + path.sep) && filePath !== safeRoot) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+
+    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      filePath = path.join(safeRoot, 'index.html');
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
     });
+    fs.createReadStream(filePath).pipe(res);
   });
+
+  // Always prefer a fixed port so localStorage origin stays identical across app restarts
+  try {
+    const port = await listenOnPort(server, FIXED_PORT);
+    return `http://127.0.0.1:${port}`;
+  } catch (err) {
+    if (err && err.code === 'EADDRINUSE') {
+      const port = await listenOnPort(server, 0);
+      return `http://127.0.0.1:${port}`;
+    }
+    throw err;
+  }
 }
 
 async function createWindow() {

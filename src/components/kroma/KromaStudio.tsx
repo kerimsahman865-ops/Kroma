@@ -30,8 +30,12 @@ import { KromaCommandPalette, CommandItem } from './KromaCommandPalette';
 import {
   KromaProject,
   createNewProject,
+  flushAllProjectsToDiskBeacon,
   loadAllProjects,
+  loadAllProjectsFromDisk,
+  mergeProjects,
   removeProject,
+  saveAllProjects,
   upsertProject,
 } from '../../utils/kromaProjects';
 import {
@@ -168,6 +172,22 @@ export const KromaStudio: React.FC = () => {
     kromaAudio.syncTimeline(clips, currentTime, isPlaying, masterVolume);
   }, [activeApp, clips, currentTime, isPlaying, masterVolume]);
 
+  // Hydrate projects saved on disk when running inside Electron desktop app
+  useEffect(() => {
+    let cancelled = false;
+    void loadAllProjectsFromDisk().then((diskProjects) => {
+      if (cancelled || !diskProjects) return;
+      setSavedProjects((prev) => {
+        const merged = mergeProjects(prev, diskProjects);
+        saveAllProjects(merged);
+        return merged;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Auto-save active project whenever edits happen inside the editor
   useEffect(() => {
     if (screen !== 'editor' || !activeProjectId || activeApp === 'mobile') return;
@@ -187,9 +207,32 @@ export const KromaStudio: React.FC = () => {
         };
         return upsertProject(prev, updated);
       });
-    }, 350);
+    }, 120);
     return () => window.clearTimeout(timer);
   }, [screen, activeProjectId, activeApp, projectTitle, aspectRatio, clips, drawingStrokes]);
+
+  // Flush the active project immediately before the window closes
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (screen !== 'editor' || !activeProjectId || activeApp === 'mobile') return;
+      const existing = savedProjects.find((p) => p.id === activeProjectId);
+      const now = Date.now();
+      const updated: KromaProject = {
+        id: activeProjectId,
+        appId: activeApp,
+        title: projectTitle.trim() || 'Untitled Project',
+        aspectRatio,
+        clips,
+        drawingStrokes,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+      };
+      const merged = upsertProject(savedProjects, updated);
+      flushAllProjectsToDiskBeacon(merged);
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [screen, activeProjectId, activeApp, projectTitle, aspectRatio, clips, drawingStrokes, savedProjects]);
 
   useEffect(() => {
     let animId: number;
