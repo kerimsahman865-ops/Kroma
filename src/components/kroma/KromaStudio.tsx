@@ -4,6 +4,7 @@ import {
   AnimationPresetItem,
   AspectRatio,
   BackdropConfig,
+  BackgroundRemovalSettings,
   ColorGrading,
   CustomAnimationPreset,
   DeviceMode,
@@ -16,6 +17,12 @@ import {
 } from '../../types/kroma';
 import { INITIAL_CLIPS, FILM_LUTS } from '../../utils/kromaPresets';
 import { evaluateKeyframes, kromaAudio } from '../../utils/kromaEngine';
+import {
+  BgRemovalProgress,
+  DEFAULT_BG_REMOVAL_SETTINGS,
+  applyCutoutEdgePolish,
+  removeImageBackground,
+} from '../../utils/kromaBackgroundRemoval';
 import { KromaHeader } from './KromaHeader';
 import { KromaAssetBin, RailTab } from './KromaAssetBin';
 import { KromaCanvas } from './KromaCanvas';
@@ -27,6 +34,7 @@ import { KromaExportModal } from './KromaExportModal';
 import { KromaLauncherModal, StudioAppId } from './KromaLauncherModal';
 import { KromaProjectsScreen } from './KromaProjectsScreen';
 import { KromaCommandPalette, CommandItem } from './KromaCommandPalette';
+import { KromaCutoutBrushModal } from './KromaCutoutBrushModal';
 import {
   KromaProject,
   createNewProject,
@@ -130,6 +138,12 @@ export const KromaStudio: React.FC = () => {
 
   const [history, setHistory] = useState<KromaClip[][]>([INITIAL_CLIPS]);
   const [historyIndex, setHistoryIndex] = useState(0);
+  const [bgProcessingClipId, setBgProcessingClipId] = useState<string | null>(null);
+  const [bgProgress, setBgProgress] = useState<BgRemovalProgress | null>(null);
+  const [bgError, setBgError] = useState<string | null>(null);
+  const [touchUpClipId, setTouchUpClipId] = useState<string | null>(null);
+  const [compareClipId, setCompareClipId] = useState<string | null>(null);
+  const aiCutoutCacheRef = useRef<Map<string, string>>(new Map());
 
   const pushHistory = (newClips: KromaClip[]) => {
     const nextHistory = history.slice(0, historyIndex + 1);
@@ -434,6 +448,154 @@ export const KromaStudio: React.FC = () => {
         return c;
       })
     );
+  };
+
+  const handleRemoveBackground = async (
+    clipId: string,
+    overrideSettings?: Partial<BackgroundRemovalSettings>,
+    forceRerun = false
+  ) => {
+    const clip = clips.find((c) => c.id === clipId);
+    if (!clip || clip.kind !== 'image') return;
+    const sourceUrl = clip.originalMediaUrl || clip.mediaUrl;
+    if (!sourceUrl) return;
+
+    const nextSettings: BackgroundRemovalSettings = {
+      ...DEFAULT_BG_REMOVAL_SETTINGS,
+      ...clip.bgRemovalSettings,
+      ...overrideSettings,
+    };
+
+    const quality = nextSettings.aiQuality || 'fast';
+    const cacheKey = `${clipId}::${quality}::${sourceUrl.slice(0, 64)}`;
+
+    setBgError(null);
+    setBgProcessingClipId(clipId);
+
+    try {
+      // If polishing an existing AI cutout (feather / cleanup), skip re-running the neural network
+      const cachedRaw = !forceRerun && nextSettings.mode === 'ai'
+        ? aiCutoutCacheRef.current.get(cacheKey)
+        : undefined;
+
+      if (cachedRaw) {
+        setBgProgress({ label: 'Removing edge halos...', percent: 90 });
+        const polished = await applyCutoutEdgePolish(
+          cachedRaw,
+          nextSettings.feather,
+          nextSettings.edgeCleanup,
+          nextSettings.edgeShift || 0
+        );
+        setClips((prev) => {
+          const next = prev.map((c) =>
+            c.id === clipId
+              ? {
+                  ...c,
+                  originalMediaUrl: sourceUrl,
+                  mediaUrl: polished,
+                  backgroundRemoved: true,
+                  bgRemovalSettings: nextSettings,
+                }
+              : c
+          );
+          pushHistory(next);
+          return next;
+        });
+        return;
+      }
+
+      if (nextSettings.mode === 'ai') {
+        setBgProgress({ label: 'Starting AI engine...', percent: 3 });
+      } else {
+        setBgProgress(null);
+      }
+
+      const result = await removeImageBackground(
+        sourceUrl,
+        nextSettings,
+        1600,
+        nextSettings.mode === 'ai' ? (p) => setBgProgress(p) : undefined
+      );
+
+      if (nextSettings.mode === 'ai' && result.rawCutoutUrl) {
+        aiCutoutCacheRef.current.set(cacheKey, result.rawCutoutUrl);
+      }
+
+      const savedSettings: BackgroundRemovalSettings = {
+        ...nextSettings,
+        targetColor:
+          nextSettings.mode === 'auto' ? result.detectedColor : nextSettings.targetColor,
+      };
+      setClips((prev) => {
+        const next = prev.map((c) =>
+          c.id === clipId
+            ? {
+                ...c,
+                originalMediaUrl: sourceUrl,
+                mediaUrl: result.dataUrl,
+                backgroundRemoved: true,
+                bgRemovalSettings: savedSettings,
+              }
+            : c
+        );
+        pushHistory(next);
+        return next;
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Could not remove background for this image.';
+      setBgError(
+        nextSettings.mode === 'ai' && /fetch|network|load|failed/i.test(msg)
+          ? 'Could not download the AI model. Check your internet connection once (or use Edges / Color mode offline).'
+          : msg
+      );
+    } finally {
+      setBgProcessingClipId((cur) => (cur === clipId ? null : cur));
+      setBgProgress(null);
+    }
+  };
+
+  const handleRestoreBackground = (clipId: string) => {
+    setBgError(null);
+    setCompareClipId(null);
+    setClips((prev) => {
+      const next = prev.map((c) =>
+        c.id === clipId && c.originalMediaUrl
+          ? {
+              ...c,
+              mediaUrl: c.originalMediaUrl,
+              backgroundRemoved: false,
+            }
+          : c
+      );
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleSaveCutoutTouchUp = (clipId: string, newCutoutDataUrl: string) => {
+    const target = clips.find((c) => c.id === clipId);
+    if (!target) return;
+    const sourceUrl = target.originalMediaUrl || target.mediaUrl;
+    const quality = target.bgRemovalSettings?.aiQuality || 'hd';
+    aiCutoutCacheRef.current.set(
+      `${clipId}::${quality}::${sourceUrl.slice(0, 64)}`,
+      newCutoutDataUrl
+    );
+    setClips((prev) => {
+      const next = prev.map((c) =>
+        c.id === clipId
+          ? {
+              ...c,
+              originalMediaUrl: sourceUrl,
+              mediaUrl: newCutoutDataUrl,
+              backgroundRemoved: true,
+            }
+          : c
+      );
+      pushHistory(next);
+      return next;
+    });
   };
 
   const handleAddClip = (clipData: Partial<KromaClip>) => {
@@ -1181,7 +1343,16 @@ export const KromaStudio: React.FC = () => {
       ? clips.filter((c) => c.kind !== 'audio' && c.kind !== 'video')
       : clips;
 
+  const canvasPreviewClips = compareClipId
+    ? visibleClips.map((c) =>
+        c.id === compareClipId && c.originalMediaUrl
+          ? { ...c, mediaUrl: c.originalMediaUrl, backgroundRemoved: false }
+          : c
+      )
+    : visibleClips;
+
   const selectedClip = visibleClips.find((c) => c.id === selectedClipId) || null;
+  const touchUpClip = touchUpClipId ? clips.find((c) => c.id === touchUpClipId) || null : null;
 
   const commandItems: CommandItem[] = [
     {
@@ -1334,6 +1505,7 @@ export const KromaStudio: React.FC = () => {
         onClose={() => setIsExportOpen(false)}
         aspectRatio={aspectRatio}
         clips={visibleClips}
+        currentTime={currentTime}
         duration={sequenceDuration}
         drawingStrokes={drawingStrokes}
       />
@@ -1343,6 +1515,17 @@ export const KromaStudio: React.FC = () => {
         onClose={() => setIsLauncherOpen(false)}
         onLaunchApp={handleLaunchApp}
       />
+
+      {touchUpClip && (
+        <KromaCutoutBrushModal
+          isOpen={true}
+          clipName={touchUpClip.name}
+          originalUrl={touchUpClip.originalMediaUrl || touchUpClip.mediaUrl}
+          cutoutUrl={touchUpClip.mediaUrl}
+          onClose={() => setTouchUpClipId(null)}
+          onSave={(newUrl) => handleSaveCutoutTouchUp(touchUpClip.id, newUrl)}
+        />
+      )}
 
       {deviceMode === 'mobile' ? (
         <KromaMobileView
@@ -1450,7 +1633,7 @@ export const KromaStudio: React.FC = () => {
               aspectRatio={aspectRatio}
               zoomLevel={zoomLevel}
               onChangeZoom={setZoomLevel}
-              clips={visibleClips}
+              clips={canvasPreviewClips}
               currentTime={currentTime}
               duration={sequenceDuration}
               isPlaying={activeApp === 'photo' ? false : isPlaying}
@@ -1483,6 +1666,13 @@ export const KromaStudio: React.FC = () => {
                 onDeleteKeyframe={handleDeleteKeyframe}
                 onApplyQuickKeyframePattern={handleApplyQuickKeyframePattern}
                 onSaveCustomAnimationPreset={handleSaveCustomAnimationPreset}
+                onRemoveBackground={handleRemoveBackground}
+                onRestoreBackground={handleRestoreBackground}
+                onOpenTouchUp={(clipId) => setTouchUpClipId(clipId)}
+                onCompareOriginal={(clipId) => setCompareClipId(clipId)}
+                bgProcessingClipId={bgProcessingClipId}
+                bgProgress={bgProgress}
+                bgError={bgError}
               />
             )}
           </div>
@@ -1499,6 +1689,10 @@ export const KromaStudio: React.FC = () => {
               onUpdateTransform={handleUpdateTransform}
               onAddImageFile={handleAddPhotoFiles}
               onAddQuickLayer={handleAddQuickPhotoLayer}
+              onRemoveBackground={(id) => handleRemoveBackground(id)}
+              onRestoreBackground={handleRestoreBackground}
+              bgProcessingClipId={bgProcessingClipId}
+              bgProgress={bgProgress}
             />
           ) : (
             <KromaTimeline

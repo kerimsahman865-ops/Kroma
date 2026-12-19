@@ -121,6 +121,8 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
 
   const { w: logicalWidth, h: logicalHeight } = getLogicalResolution(aspectRatio);
 
+  const hasTransparentClip = clips.some((c) => c.backgroundRemoved && !c.hidden);
+
   const drawCurrentFrame = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -135,9 +137,10 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
       currentTime,
       drawingStrokes,
       selectedClipId,
-      isPlaying
+      isPlaying,
+      hasTransparentClip
     );
-  }, [logicalWidth, logicalHeight, clips, currentTime, drawingStrokes, selectedClipId, isPlaying]);
+  }, [logicalWidth, logicalHeight, clips, currentTime, drawingStrokes, selectedClipId, isPlaying, hasTransparentClip]);
 
   useEffect(() => {
     drawCurrentFrame();
@@ -408,10 +411,20 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
       <div className="flex-1 flex items-center justify-center p-8 min-h-0 overflow-hidden">
         <div
           ref={stageRef}
-          className={`relative rounded-sm border border-white/[0.1] shadow-2xl flex items-center justify-center bg-black transition-transform duration-150 overflow-visible ${aspectClass()}`}
+          className={`relative rounded-sm border border-white/[0.1] shadow-2xl flex items-center justify-center transition-transform duration-150 overflow-visible ${
+            hasTransparentClip ? 'bg-[#17171b]' : 'bg-black'
+          } ${aspectClass()}`}
           style={{
             transform: `scale(${zoomLevel})`,
             transformOrigin: 'center center',
+            ...(hasTransparentClip
+              ? {
+                  backgroundImage:
+                    'linear-gradient(45deg, #242429 25%, transparent 25%), linear-gradient(-45deg, #242429 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #242429 75%), linear-gradient(-45deg, transparent 75%, #242429 75%)',
+                  backgroundSize: '20px 20px',
+                  backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
+                }
+              : {}),
           }}
         >
           <canvas

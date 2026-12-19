@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BackdropConfig,
+  BackgroundRemovalSettings,
   BlendMode,
   ColorGrading,
   EasingType,
@@ -14,6 +15,10 @@ import {
 } from '../../types/kroma';
 import { FILM_LUTS, FONT_CATEGORIES, FONT_LIBRARY } from '../../utils/kromaPresets';
 import { drawRgbParade } from '../../utils/kromaEngine';
+import {
+  BgRemovalProgress,
+  DEFAULT_BG_REMOVAL_SETTINGS,
+} from '../../utils/kromaBackgroundRemoval';
 import {
   Sliders,
   RotateCcw,
@@ -34,6 +39,12 @@ import {
   Diamond,
   Save,
   Repeat,
+  Scissors,
+  Loader2,
+  Undo2,
+  Sparkles,
+  Paintbrush,
+  Eye,
 } from 'lucide-react';
 
 export type InspectorTab = 'color' | 'optics' | 'lut' | 'text' | 'shape' | 'backdrop' | 'audio' | 'animate' | 'transform';
@@ -55,6 +66,17 @@ interface KromaInspectorProps {
   onDeleteKeyframe: (clipId: string, keyframeId: string) => void;
   onApplyQuickKeyframePattern: (clipId: string, pattern: 'slide' | 'zoom' | 'spin' | 'float' | 'clear') => void;
   onSaveCustomAnimationPreset: (name: string, clip: KromaClip) => void;
+  onRemoveBackground?: (
+    clipId: string,
+    settings?: Partial<BackgroundRemovalSettings>,
+    forceRerun?: boolean
+  ) => void;
+  onRestoreBackground?: (clipId: string) => void;
+  onOpenTouchUp?: (clipId: string) => void;
+  onCompareOriginal?: (clipId: string | null) => void;
+  bgProcessingClipId?: string | null;
+  bgProgress?: BgRemovalProgress | null;
+  bgError?: string | null;
 }
 
 export const KromaInspector: React.FC<KromaInspectorProps> = ({
@@ -74,6 +96,13 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
   onDeleteKeyframe,
   onApplyQuickKeyframePattern,
   onSaveCustomAnimationPreset,
+  onRemoveBackground,
+  onRestoreBackground,
+  onOpenTouchUp,
+  onCompareOriginal,
+  bgProcessingClipId,
+  bgProgress,
+  bgError,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('color');
   const [showScope, setShowScope] = useState(false);
@@ -803,6 +832,391 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         {/* COLOR GRADING + CREATIVE FILTERS */}
         {activeTab === 'color' && isMediaClip && (
           <div className="space-y-4">
+            {/* Remove Background (image layers) */}
+            {selectedClip.kind === 'image' && onRemoveBackground && onRestoreBackground && (() => {
+              const isRemoving = bgProcessingClipId === selectedClip.id;
+              const isRemoved = Boolean(selectedClip.backgroundRemoved);
+              const bgSettings: BackgroundRemovalSettings = {
+                ...DEFAULT_BG_REMOVAL_SETTINGS,
+                ...selectedClip.bgRemovalSettings,
+              };
+              const isAiMode = bgSettings.mode === 'ai';
+
+              return (
+                <div className="rounded-lg border border-white/[0.08] bg-[#0B0B0D] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Background Removal</span>
+                    </span>
+                    {isRemoved && (
+                      <button
+                        type="button"
+                        onClick={() => onRestoreBackground(selectedClip.id)}
+                        disabled={isRemoving}
+                        className="text-[10.5px] text-zinc-400 hover:text-white flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Undo2 className="w-3 h-3" />
+                        <span>Restore</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Mode Switcher */}
+                  <div className="grid grid-cols-3 p-0.5 bg-[#141418] rounded-md border border-white/[0.06] text-[10px] font-medium">
+                    <button
+                      type="button"
+                      disabled={isRemoving}
+                      onClick={() => {
+                        onUpdateClipMeta(selectedClip.id, {
+                          bgRemovalSettings: { ...bgSettings, mode: 'ai' },
+                        });
+                        if (isRemoved) {
+                          onRemoveBackground(selectedClip.id, { mode: 'ai' }, true);
+                        }
+                      }}
+                      className={`py-1 rounded-[4px] transition-colors cursor-pointer disabled:opacity-50 ${
+                        isAiMode
+                          ? 'bg-white/[0.15] text-white'
+                          : 'text-zinc-500 hover:text-zinc-200'
+                      }`}
+                    >
+                      AI Cutout
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isRemoving}
+                      onClick={() => {
+                        onUpdateClipMeta(selectedClip.id, {
+                          bgRemovalSettings: { ...bgSettings, mode: 'auto' },
+                        });
+                        if (isRemoved) {
+                          onRemoveBackground(selectedClip.id, { mode: 'auto' });
+                        }
+                      }}
+                      className={`py-1 rounded-[4px] transition-colors cursor-pointer disabled:opacity-50 ${
+                        bgSettings.mode === 'auto'
+                          ? 'bg-white/[0.15] text-white'
+                          : 'text-zinc-500 hover:text-zinc-200'
+                      }`}
+                    >
+                      Edges
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isRemoving}
+                      onClick={() => {
+                        onUpdateClipMeta(selectedClip.id, {
+                          bgRemovalSettings: { ...bgSettings, mode: 'color' },
+                        });
+                        if (isRemoved) {
+                          onRemoveBackground(selectedClip.id, { mode: 'color' });
+                        }
+                      }}
+                      className={`py-1 rounded-[4px] transition-colors cursor-pointer disabled:opacity-50 ${
+                        bgSettings.mode === 'color'
+                          ? 'bg-white/[0.15] text-white'
+                          : 'text-zinc-500 hover:text-zinc-200'
+                      }`}
+                    >
+                      Color Key
+                    </button>
+                  </div>
+
+                  {/* AI Quality selector */}
+                  {isAiMode && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] text-zinc-400">AI Quality</span>
+                      <div className="flex bg-[#141418] rounded border border-white/[0.06] p-0.5 text-[10px]">
+                        {(
+                          [
+                            { id: 'fast', label: 'Fast' },
+                            { id: 'hd', label: 'HD' },
+                            { id: 'ultra', label: 'Ultra' },
+                          ] as const
+                        ).map((q) => (
+                          <button
+                            key={q.id}
+                            type="button"
+                            disabled={isRemoving}
+                            onClick={() =>
+                              onUpdateClipMeta(selectedClip.id, {
+                                bgRemovalSettings: { ...bgSettings, aiQuality: q.id },
+                              })
+                            }
+                            className={`px-2 py-0.5 rounded-[3px] cursor-pointer transition-colors ${
+                              (bgSettings.aiQuality || 'hd') === q.id
+                                ? 'bg-white/[0.15] text-white'
+                                : 'text-zinc-500 hover:text-zinc-200'
+                            }`}
+                          >
+                            {q.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Color Picker for Color Key mode */}
+                  {bgSettings.mode === 'color' && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] text-zinc-400">Target Color</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[10px] text-zinc-300 uppercase">
+                          {bgSettings.targetColor}
+                        </span>
+                        <input
+                          type="color"
+                          value={bgSettings.targetColor}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateClipMeta(selectedClip.id, {
+                              bgRemovalSettings: { ...bgSettings, targetColor: val },
+                            });
+                            if (isRemoved) {
+                              onRemoveBackground(selectedClip.id, {
+                                mode: 'color',
+                                targetColor: val,
+                              });
+                            }
+                          }}
+                          className="w-6 h-6 bg-transparent cursor-pointer rounded border border-white/[0.12]"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Live progress bar during AI segmentation */}
+                  {isRemoving && bgProgress ? (
+                    <div className="space-y-1.5 py-1">
+                      <div className="flex items-center justify-between text-[10.5px]">
+                        <span className="text-zinc-200 flex items-center gap-1.5">
+                          <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                          <span className="truncate">{bgProgress.label}</span>
+                        </span>
+                        <span className="font-mono text-amber-400 tabular-nums">
+                          {bgProgress.percent}%
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-white/[0.08] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-amber-400 transition-all duration-150"
+                          style={{ width: `${Math.max(4, bgProgress.percent)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveBackground(selectedClip.id, bgSettings, isRemoved)}
+                      disabled={isRemoving}
+                      className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-md font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60 ${
+                        isRemoved
+                          ? 'bg-white/[0.1] hover:bg-white/[0.16] text-white'
+                          : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                      }`}
+                    >
+                      {isRemoving ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Removing background...</span>
+                        </>
+                      ) : isAiMode ? (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>{isRemoved ? 'Re-run AI Cutout' : 'Remove Background'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Scissors className="w-3.5 h-3.5" />
+                          <span>{isRemoved ? 'Re-apply Cutout' : 'Remove Background'}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  {!isRemoved && isAiMode && !isRemoving && (
+                    <p className="text-[9.5px] text-zinc-500 leading-snug">
+                      Uses on-device AI to cut out people, objects, hair &amp; complex scenes. First run downloads the model once.
+                    </p>
+                  )}
+
+                  {/* Edge Refinement controls after background is removed */}
+                  {isRemoved && (
+                    <div className="space-y-2.5 pt-1.5 border-t border-white/[0.06]">
+                      {/* Touch Up Brush & Hold-to-Compare */}
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {onOpenTouchUp && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenTouchUp(selectedClip.id)}
+                            disabled={isRemoving}
+                            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-md bg-amber-400/90 hover:bg-amber-300 text-zinc-950 font-semibold text-[10.5px] cursor-pointer disabled:opacity-50"
+                            title="Manually erase or restore areas with a brush"
+                          >
+                            <Paintbrush className="w-3 h-3" />
+                            <span>Touch Up</span>
+                          </button>
+                        )}
+                        {onCompareOriginal && (
+                          <button
+                            type="button"
+                            onMouseDown={() => onCompareOriginal(selectedClip.id)}
+                            onMouseUp={() => onCompareOriginal(null)}
+                            onMouseLeave={() => onCompareOriginal(null)}
+                            onTouchStart={() => onCompareOriginal(selectedClip.id)}
+                            onTouchEnd={() => onCompareOriginal(null)}
+                            disabled={isRemoving}
+                            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-md bg-[#16161B] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 font-medium text-[10.5px] cursor-pointer disabled:opacity-50"
+                            title="Hold to compare with original photo"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Compare</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {!isAiMode && (
+                        <>
+                          <div className="space-y-1">
+                            <div className="flex justify-between text-[10.5px]">
+                              <span className="text-zinc-400">Tolerance</span>
+                              <span className="font-mono text-zinc-200 tabular-nums">
+                                {bgSettings.tolerance}
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={5}
+                              max={100}
+                              value={bgSettings.tolerance}
+                              onChange={(e) =>
+                                onUpdateClipMeta(selectedClip.id, {
+                                  bgRemovalSettings: {
+                                    ...bgSettings,
+                                    tolerance: Number(e.target.value),
+                                  },
+                                })
+                              }
+                              onMouseUp={(e) =>
+                                onRemoveBackground(selectedClip.id, {
+                                  tolerance: Number((e.target as HTMLInputElement).value),
+                                })
+                              }
+                              onTouchEnd={(e) =>
+                                onRemoveBackground(selectedClip.id, {
+                                  tolerance: Number((e.target as HTMLInputElement).value),
+                                })
+                              }
+                              className="kroma-slider w-full"
+                            />
+                          </div>
+
+                          <label className="flex items-center justify-between pt-0.5 cursor-pointer">
+                            <span className="text-[10.5px] text-zinc-400">Remove Inner Gaps</span>
+                            <input
+                              type="checkbox"
+                              checked={bgSettings.globalMatch}
+                              onChange={(e) =>
+                                onRemoveBackground(selectedClip.id, {
+                                  globalMatch: e.target.checked,
+                                })
+                              }
+                              className="accent-amber-400 w-3.5 h-3.5 cursor-pointer"
+                            />
+                          </label>
+                        </>
+                      )}
+
+                      {isAiMode && (
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[10.5px]">
+                            <span className="text-zinc-400">Edge Shift</span>
+                            <span className="font-mono text-zinc-200 tabular-nums">
+                              {(bgSettings.edgeShift || 0) > 0
+                                ? `+${bgSettings.edgeShift}`
+                                : bgSettings.edgeShift || 0}
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-5}
+                            max={5}
+                            step={1}
+                            value={bgSettings.edgeShift || 0}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              onRemoveBackground(selectedClip.id, { edgeShift: val });
+                            }}
+                            className="kroma-slider w-full"
+                          />
+                        </div>
+                      )}
+
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10.5px]">
+                          <span className="text-zinc-400">Edge Softness</span>
+                          <span className="font-mono text-zinc-200 tabular-nums">
+                            {bgSettings.feather}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={40}
+                          value={bgSettings.feather}
+                          onChange={(e) =>
+                            onUpdateClipMeta(selectedClip.id, {
+                              bgRemovalSettings: {
+                                ...bgSettings,
+                                feather: Number(e.target.value),
+                              },
+                            })
+                          }
+                          onMouseUp={(e) =>
+                            onRemoveBackground(selectedClip.id, {
+                              feather: Number((e.target as HTMLInputElement).value),
+                            })
+                          }
+                          onTouchEnd={(e) =>
+                            onRemoveBackground(selectedClip.id, {
+                              feather: Number((e.target as HTMLInputElement).value),
+                            })
+                          }
+                          className="kroma-slider w-full"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10.5px]">
+                          <span className="text-zinc-400">Halo Cleanup</span>
+                          <span className="font-mono text-zinc-200 tabular-nums">
+                            {bgSettings.edgeCleanup}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={3}
+                          step={1}
+                          value={bgSettings.edgeCleanup}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            onRemoveBackground(selectedClip.id, { edgeCleanup: val });
+                          }}
+                          className="kroma-slider w-full"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {bgError && (
+                    <p className="text-[10.5px] text-red-400 leading-snug">{bgError}</p>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-zinc-300">Light & White Balance</span>
               <button

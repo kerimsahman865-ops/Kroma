@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { BlendMode, KromaClip, Transform } from '../../types/kroma';
+import { BgRemovalProgress } from '../../utils/kromaBackgroundRemoval';
 import {
   ArrowDown,
   ArrowUp,
@@ -8,10 +9,13 @@ import {
   EyeOff,
   ImagePlus,
   Layers,
+  Loader2,
   Shapes,
+  Sparkles,
   Square,
   Trash2,
   Type,
+  Undo2,
 } from 'lucide-react';
 
 interface KromaLayersPanelProps {
@@ -25,6 +29,10 @@ interface KromaLayersPanelProps {
   onUpdateTransform: (clipId: string, patch: Partial<Transform>) => void;
   onAddImageFile: (files: FileList | null) => void;
   onAddQuickLayer: (kind: 'text' | 'shape') => void;
+  onRemoveBackground?: (clipId: string) => void;
+  onRestoreBackground?: (clipId: string) => void;
+  bgProcessingClipId?: string | null;
+  bgProgress?: BgRemovalProgress | null;
 }
 
 const BLEND_OPTIONS: { value: BlendMode; label: string }[] = [
@@ -55,6 +63,10 @@ export const KromaLayersPanel: React.FC<KromaLayersPanelProps> = ({
   onUpdateTransform,
   onAddImageFile,
   onAddQuickLayer,
+  onRemoveBackground,
+  onRestoreBackground,
+  bgProcessingClipId,
+  bgProgress,
 }) => {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -173,6 +185,40 @@ export const KromaLayersPanel: React.FC<KromaLayersPanelProps> = ({
           <span>Top to Bottom · Click to select & drag on canvas</span>
           {selectedLayer && (
             <div className="flex items-center gap-1">
+              {selectedLayer.kind === 'image' && onRemoveBackground && onRestoreBackground && (
+                selectedLayer.backgroundRemoved ? (
+                  <button
+                    type="button"
+                    onClick={() => onRestoreBackground(selectedLayer.id)}
+                    disabled={bgProcessingClipId === selectedLayer.id}
+                    className="flex items-center gap-1 px-2 py-0.5 mr-1 rounded bg-white/[0.08] hover:bg-white/[0.15] text-zinc-200 text-[10px] font-medium cursor-pointer disabled:opacity-50"
+                    title="Restore original background"
+                  >
+                    <Undo2 className="w-3 h-3" />
+                    <span>Restore BG</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveBackground(selectedLayer.id)}
+                    disabled={bgProcessingClipId === selectedLayer.id}
+                    className="flex items-center gap-1 px-2 py-0.5 mr-1 rounded bg-amber-400/90 hover:bg-amber-300 text-zinc-950 text-[10px] font-semibold cursor-pointer disabled:opacity-70"
+                    title="Remove image background with AI"
+                  >
+                    {bgProcessingClipId === selectedLayer.id ? (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <span>{bgProgress ? `AI ${bgProgress.percent}%` : 'AI...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3 h-3" />
+                        <span>Remove BG</span>
+                      </>
+                    )}
+                  </button>
+                )
+              )}
               <button
                 type="button"
                 onClick={() => onReorderLayer(selectedLayer.id, 'up')}
@@ -240,13 +286,25 @@ export const KromaLayersPanel: React.FC<KromaLayersPanelProps> = ({
                     {isHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
 
-                  <div className="w-9 h-6 rounded overflow-hidden border border-white/[0.1] bg-[#0A0A0C] flex items-center justify-center shrink-0">
+                  <div
+                    className="w-9 h-6 rounded overflow-hidden border border-white/[0.1] bg-[#0A0A0C] flex items-center justify-center shrink-0"
+                    style={
+                      layer.backgroundRemoved
+                        ? {
+                            backgroundImage:
+                              'linear-gradient(45deg, #2a2a30 25%, transparent 25%), linear-gradient(-45deg, #2a2a30 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #2a2a30 75%), linear-gradient(-45deg, transparent 75%, #2a2a30 75%)',
+                            backgroundSize: '8px 8px',
+                            backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0px',
+                          }
+                        : undefined
+                    }
+                  >
                     {layer.kind === 'image' && layer.mediaUrl ? (
                       <img
                         src={layer.mediaUrl}
                         alt=""
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     ) : layer.kind === 'text' ? (
                       <Type className="w-3.5 h-3.5 text-indigo-300" />

@@ -197,6 +197,17 @@ export interface DrawingStroke {
   opacity: number;
 }
 
+export interface BackgroundRemovalSettings {
+  mode: 'ai' | 'auto' | 'color';
+  aiQuality?: 'fast' | 'hd' | 'ultra'; // 'fast' = isnet_quint8, 'hd' = isnet_fp16, 'ultra' = isnet
+  targetColor: string; // hex color for 'color' mode
+  tolerance: number;   // 5 to 100
+  feather: number;     // 0 to 40
+  edgeCleanup: number; // 0 to 3 (decontamination + halo removal)
+  edgeShift?: number;  // -5 to +5 (shrink / expand cutout edge)
+  globalMatch: boolean; // remove enclosed interior matching areas too
+}
+
 export interface KromaClip {
   id: string;
   name: string;
@@ -207,6 +218,9 @@ export interface KromaClip {
   trimStart: number;
   speed: number;
   mediaUrl: string;
+  originalMediaUrl?: string;
+  backgroundRemoved?: boolean;
+  bgRemovalSettings?: BackgroundRemovalSettings;
   volume: number;
   muted: boolean;
   colorGrade: ColorGrading;

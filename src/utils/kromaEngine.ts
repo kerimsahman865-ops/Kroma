@@ -317,11 +317,16 @@ export function renderKromaFrame(
   currentTime: number,
   drawingStrokes: DrawingStroke[] = [],
   selectedClipId: string | null = null,
-  isPlaying = false
+  isPlaying = false,
+  transparentBg = false
 ): void {
   ctx.save();
-  ctx.fillStyle = '#070709';
-  ctx.fillRect(0, 0, width, height);
+  if (transparentBg) {
+    ctx.clearRect(0, 0, width, height);
+  } else {
+    ctx.fillStyle = '#070709';
+    ctx.fillRect(0, 0, width, height);
+  }
 
   const trackWeights: Record<string, number> = {
     v1: 1,

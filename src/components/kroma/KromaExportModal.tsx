@@ -17,6 +17,7 @@ interface KromaExportModalProps {
   onClose: () => void;
   aspectRatio: AspectRatio;
   clips: KromaClip[];
+  currentTime?: number;
   duration: number;
   drawingStrokes: DrawingStroke[];
 }
@@ -27,12 +28,15 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
   onClose,
   aspectRatio,
   clips,
+  currentTime = 0,
   duration,
   drawingStrokes,
 }) => {
   const isPhotoMode = activeApp === 'photo';
+  const hasRemovedBg = clips.some((c) => c.backgroundRemoved && !c.hidden);
   const [exportType, setExportType] = useState<'image' | 'video'>(isPhotoMode ? 'image' : 'video');
   const [imageFormat, setImageFormat] = useState<'png' | 'jpeg'>('png');
+  const [transparentPng, setTransparentPng] = useState<boolean>(hasRemovedBg);
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [isDone, setIsDone] = useState(false);
@@ -43,14 +47,60 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
     } else if (isOpen) {
       setExportType('video');
     }
-  }, [isPhotoMode, isOpen]);
+    if (isOpen) {
+      setTransparentPng(hasRemovedBg);
+    }
+  }, [isPhotoMode, isOpen, hasRemovedBg]);
 
   if (!isOpen) return null;
 
   const handleExportImage = () => {
     const mainCanvas = document.querySelector('canvas');
-    if (!mainCanvas) return;
-    exportSnapshot(mainCanvas, imageFormat);
+    if (imageFormat === 'png' && transparentPng && mainCanvas) {
+      const offscreen = document.createElement('canvas');
+      offscreen.width = mainCanvas.width || 1920;
+      offscreen.height = mainCanvas.height || 1080;
+      const ctx = offscreen.getContext('2d');
+      if (ctx) {
+        renderKromaFrame(
+          ctx,
+          offscreen.width,
+          offscreen.height,
+          clips,
+          currentTime,
+          drawingStrokes,
+          null,
+          false,
+          true
+        );
+        exportSnapshot(offscreen, 'png');
+      } else {
+        exportSnapshot(mainCanvas, 'png');
+      }
+    } else if (mainCanvas) {
+      const offscreen = document.createElement('canvas');
+      offscreen.width = mainCanvas.width || 1920;
+      offscreen.height = mainCanvas.height || 1080;
+      const ctx = offscreen.getContext('2d');
+      if (ctx) {
+        renderKromaFrame(
+          ctx,
+          offscreen.width,
+          offscreen.height,
+          clips,
+          currentTime,
+          drawingStrokes,
+          null,
+          false,
+          false
+        );
+        exportSnapshot(offscreen, imageFormat);
+      } else {
+        exportSnapshot(mainCanvas, imageFormat);
+      }
+    } else {
+      return;
+    }
     setIsDone(true);
     setTimeout(() => {
       setIsDone(false);
@@ -211,27 +261,41 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
           )}
 
           {exportType === 'image' && (
-            <div className="flex gap-2">
-              <button
-                onClick={() => setImageFormat('png')}
-                className={`flex-1 py-2 rounded-lg border text-xs font-medium transition-colors ${
-                  imageFormat === 'png'
-                    ? 'border-white/30 text-white bg-white/[0.08]'
-                    : 'border-white/[0.06] text-zinc-400 bg-[#161619]'
-                }`}
-              >
-                PNG
-              </button>
-              <button
-                onClick={() => setImageFormat('jpeg')}
-                className={`flex-1 py-2 rounded-lg border text-xs font-medium transition-colors ${
-                  imageFormat === 'jpeg'
-                    ? 'border-white/30 text-white bg-white/[0.08]'
-                    : 'border-white/[0.06] text-zinc-400 bg-[#161619]'
-                }`}
-              >
-                JPEG
-              </button>
+            <div className="space-y-2.5">
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setImageFormat('png')}
+                  className={`flex-1 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                    imageFormat === 'png'
+                      ? 'border-white/30 text-white bg-white/[0.08]'
+                      : 'border-white/[0.06] text-zinc-400 bg-[#161619]'
+                  }`}
+                >
+                  PNG
+                </button>
+                <button
+                  onClick={() => setImageFormat('jpeg')}
+                  className={`flex-1 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                    imageFormat === 'jpeg'
+                      ? 'border-white/30 text-white bg-white/[0.08]'
+                      : 'border-white/[0.06] text-zinc-400 bg-[#161619]'
+                  }`}
+                >
+                  JPEG
+                </button>
+              </div>
+
+              {imageFormat === 'png' && (
+                <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0B0B0D] border border-white/[0.06] cursor-pointer">
+                  <span className="text-xs text-zinc-300">Transparent background</span>
+                  <input
+                    type="checkbox"
+                    checked={transparentPng}
+                    onChange={(e) => setTransparentPng(e.target.checked)}
+                    className="accent-white w-3.5 h-3.5 cursor-pointer"
+                  />
+                </label>
+              )}
             </div>
           )}
 
