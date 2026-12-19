@@ -3,14 +3,28 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Adobe Premiere Pro / Spectrum Dark matte graphite palette */
+    --nle-gutter: #141414;
+    --nle-surface-deep: #181818;
+    --nle-chrome: #1C1C1C;
+    --nle-panel: #232323;
+    --nle-control: #2C2C2C;
+    --nle-control-hover: #363636;
+    --nle-border: #353535;
+    --nle-border-strong: #4A4A4A;
+    --nle-accent: #1473E6;
+    --nle-accent-hover: #0D66D0;
+    --nle-text: #EBEBEB;
+    --nle-text-muted: #9E9E9E;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #09090B;
-    color: #F4F4F5;
+    background-color: #141414;
+    color: #EBEBEB;
     user-select: none;
     -webkit-font-smoothing: antialiased;
   }
@@ -18,34 +32,44 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  select option {
+    background-color: #232323;
+    color: #EBEBEB;
+  }
 }
 
-/* Studio Matte Scrollbars */
+/* Premiere Pro Matte Scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #1C1C1C;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 9999px;
+  background: #424242;
+  border: 2px solid #1C1C1C;
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: #555555;
 }
 
-/* Precision Pro Editor Range Slider */
+::-webkit-scrollbar-corner {
+  background: #1C1C1C;
+}
+
+/* Precision Desktop NLE Slider (Premiere Pro style) */
 input[type="range"].kroma-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 9999px;
+  height: 2px;
+  background: #4B4B4B;
+  border-radius: 1px;
   outline: none;
   cursor: pointer;
 }
@@ -53,26 +77,32 @@ input[type="range"].kroma-slider {
 input[type="range"].kroma-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 11px;
-  height: 11px;
-  border-radius: 9999px;
-  background: #FFFFFF;
-  border: 1px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #D6D6D6;
+  border: 1px solid #161616;
   cursor: pointer;
-  transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.1s ease;
 }
 
 input[type="range"].kroma-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
+  background: #1473E6;
+}
+
+input[type="range"].kroma-slider:active::-webkit-slider-thumb {
+  background: #378EF0;
 }
 
 input[type="range"].kroma-slider::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
-  border-radius: 9999px;
-  background: #FFFFFF;
-  border: 1px solid rgba(0, 0, 0, 0.4);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #D6D6D6;
+  border: 1px solid #161616;
   cursor: pointer;
+}
+
+input[type="range"].kroma-slider::-moz-range-thumb:hover {
+  background: #1473E6;
 }

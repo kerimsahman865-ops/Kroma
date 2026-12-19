@@ -2,15 +2,15 @@ import React, { useState } from 'react';
 import kromaIconUrl from '../../assets/kroma-icon.png';
 import {
   ArrowUpRight,
-  CheckCircle2,
+  Check,
   Download,
   Film,
+  Home,
+  Image,
   Layers,
   Loader2,
-  Play,
-  Sliders,
-  Sparkles,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 
@@ -34,15 +34,11 @@ interface KromaLauncherModalProps {
 interface LauncherAppDef {
   id: StudioAppId;
   name: string;
-  tagline: string;
-  badge: string;
+  role: string;
+  description: string;
   sizeLabel: string;
-  accentText: string;
-  accentIcon: string;
-  accentGlow: string;
-  accentBorderHover: string;
   icon: React.ReactNode;
-  highlights: string[];
+  specs: string[];
   cacheAssets: string[];
 }
 
@@ -52,43 +48,31 @@ const STUDIO_APPS: LauncherAppDef[] = [
   {
     id: 'video',
     name: 'Kroma Video',
-    tagline: 'Multi-track timeline editing with cuts, audio tracks, resize handles & WebM export.',
-    badge: 'NLE Video Editor',
+    role: 'Non-Linear Sequence Editor',
+    description: 'Cut multi-track video and audio, trim clips on the timeline, resize frames, and export sequences.',
     sizeLabel: '42 MB',
-    accentText: 'text-sky-400',
-    accentIcon: 'text-sky-300 bg-sky-500/10 border-sky-500/25',
-    accentGlow: 'from-sky-500/15 via-sky-500/5 to-transparent',
-    accentBorderHover: 'hover:border-sky-400/40',
-    icon: <Film className="w-4 h-4" />,
-    highlights: ['Multi-track T1 / V2 / V1 / A1', 'Drag, trim & razor split', 'Corner resize & rotate'],
+    icon: <Film className="w-4 h-4 text-[#B9B9B9]" />,
+    specs: ['Tracks: T1 / V2 / V1 / A1', 'Razor split, snap & drag trim', 'WebM VP9 export'],
     cacheAssets: ['./', './manifest.webmanifest'],
   },
   {
     id: 'effect',
     name: 'Kroma Effects',
-    tagline: 'Motion graphics & VFX compositing with diamond keyframes, curves & optical bloom.',
-    badge: 'Motion & VFX Studio',
+    role: 'Motion & Compositing',
+    description: 'Build keyframe animations, easing curves, kinetic typography, halation, and optical lens looks.',
     sizeLabel: '36 MB',
-    accentText: 'text-violet-400',
-    accentIcon: 'text-violet-300 bg-violet-500/10 border-violet-500/25',
-    accentGlow: 'from-violet-500/15 via-violet-500/5 to-transparent',
-    accentBorderHover: 'hover:border-violet-400/40',
-    icon: <Sparkles className="w-4 h-4" />,
-    highlights: ['Keyframe timeline & easing', '102 Google Fonts & kinetic text', 'Halation, glow & lens FX'],
+    icon: <Wand2 className="w-4 h-4 text-[#B9B9B9]" />,
+    specs: ['Keyframe lanes & easing', '102 fonts & kinetic titles', 'Bloom, halation & RGB split'],
     cacheAssets: ['./'],
   },
   {
     id: 'photo',
     name: 'Kroma Photo',
-    tagline: 'Dedicated image editor with layer stack, blend modes, retouch brush & cinema LUTs.',
-    badge: 'Image & Color Lab',
+    role: 'Image & Color Workstation',
+    description: 'Layered photo editor with AI background removal, touch-up brush, blend modes, and film LUTs.',
     sizeLabel: '28 MB',
-    accentText: 'text-amber-400',
-    accentIcon: 'text-amber-300 bg-amber-500/10 border-amber-500/25',
-    accentGlow: 'from-amber-500/15 via-amber-500/5 to-transparent',
-    accentBorderHover: 'hover:border-amber-400/40',
-    icon: <Sliders className="w-4 h-4" />,
-    highlights: ['Images-only canvas & layers', '12 cinema LUTs & grading', 'PNG / JPEG export'],
+    icon: <Image className="w-4 h-4 text-[#B9B9B9]" />,
+    specs: ['AI cutout & refine brush', 'Layer stack & blend modes', 'Transparent PNG / JPEG'],
     cacheAssets: ['./'],
   },
 ];
@@ -122,51 +106,44 @@ async function cacheBundleAssets(cacheName: string, urls: string[]): Promise<voi
   }
 }
 
-const WorkspacePreview: React.FC<{ appId: StudioAppId }> = ({ appId }) => {
+const WorkspaceDiagram: React.FC<{ appId: StudioAppId }> = ({ appId }) => {
   if (appId === 'video') {
     return (
-      <div className="relative h-32 w-full rounded-lg bg-[#08080A] border border-white/[0.06] overflow-hidden p-2.5 flex flex-col gap-2">
-        <div className="flex-1 flex gap-2 min-h-0">
-          {/* Mini preview frame with corner resize circles */}
-          <div className="relative flex-1 rounded bg-gradient-to-br from-sky-950/60 via-[#0E1621] to-[#08090C] border border-sky-400/25 overflow-hidden flex items-center justify-center">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_35%,rgba(56,189,248,0.18),transparent_55%)]" />
-            <div className="absolute inset-2.5 border border-sky-300/80 rounded-[1px]">
-              <span className="absolute -top-1 -left-1 w-2 h-2 rounded-full bg-white border border-sky-500" />
-              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-white border border-sky-500" />
-              <span className="absolute -bottom-1 -left-1 w-2 h-2 rounded-full bg-white border border-sky-500" />
-              <span className="absolute -bottom-1 -right-1 w-2 h-2 rounded-full bg-white border border-sky-500" />
+      <div className="h-[116px] w-full bg-[#181818] border border-[#353535] rounded-[2px] p-2 flex flex-col gap-1.5">
+        <div className="flex-1 flex gap-1.5 min-h-0">
+          <div className="w-10 bg-[#232323] border border-[#303030] p-1 flex flex-col gap-1">
+            <div className="h-1.5 w-full bg-[#3A3A3A]" />
+            <div className="h-1.5 w-3/4 bg-[#333333]" />
+            <div className="h-1.5 w-full bg-[#333333]" />
+          </div>
+          <div className="relative flex-1 bg-[#111111] border border-[#303030] flex items-center justify-center">
+            <div className="w-14 h-9 border border-[#1473E6] relative">
+              <span className="absolute -top-0.5 -left-0.5 w-1.5 h-1.5 bg-[#EBEBEB] border border-[#1473E6]" />
+              <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-[#EBEBEB] border border-[#1473E6]" />
+              <span className="absolute -bottom-0.5 -left-0.5 w-1.5 h-1.5 bg-[#EBEBEB] border border-[#1473E6]" />
+              <span className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 bg-[#EBEBEB] border border-[#1473E6]" />
             </div>
           </div>
-          {/* Mini right meter */}
-          <div className="w-6 rounded bg-[#111114] border border-white/[0.05] p-1 flex flex-col justify-end gap-0.5">
-            <div className="w-full h-1.5 rounded-[1px] bg-emerald-400/70" />
-            <div className="w-full h-1.5 rounded-[1px] bg-emerald-400/80" />
-            <div className="w-full h-1.5 rounded-[1px] bg-emerald-400/90" />
-            <div className="w-full h-1.5 rounded-[1px] bg-amber-400/70" />
+          <div className="w-10 bg-[#232323] border border-[#303030] p-1 flex flex-col justify-end gap-0.5">
+            <div className="h-1 w-full bg-[#3E7D65]" />
+            <div className="h-1 w-full bg-[#3E7D65]" />
+            <div className="h-1 w-full bg-[#4B8A55]" />
+            <div className="h-1 w-full bg-[#9E8B42]" />
           </div>
         </div>
-        {/* Mini multi-track timeline */}
-        <div className="space-y-1 relative">
-          <div className="flex gap-1 h-2">
-            <div className="w-10 rounded-[2px] bg-indigo-500/35 border border-indigo-400/40" />
-            <div className="flex-1 rounded-[2px] bg-indigo-500/20 border border-indigo-400/25" />
+        <div className="relative space-y-[3px] pt-1 border-t border-[#2E2E2E]">
+          <div className="flex gap-[2px] h-2">
+            <div className="w-12 bg-[#6A3D61] border border-[#8A5280]" />
+            <div className="w-16 bg-[#6A3D61]/80 border border-[#8A5280]" />
           </div>
-          <div className="flex gap-1 h-2.5">
-            <div className="w-16 rounded-[2px] bg-sky-500/40 border border-sky-400/50" />
-            <div className="flex-1 rounded-[2px] bg-sky-500/25 border border-sky-400/35" />
+          <div className="flex gap-[2px] h-2.5">
+            <div className="w-20 bg-[#2A4D6E] border border-[#3E6F9E]" />
+            <div className="flex-1 bg-[#2A4D6E]/80 border border-[#3E6F9E]" />
           </div>
-          <div className="flex gap-1 h-2">
-            <div className="w-full rounded-[2px] bg-amber-500/25 border border-amber-400/35 flex items-center gap-[2px] px-1 overflow-hidden">
-              {Array.from({ length: 24 }).map((_, i) => (
-                <span
-                  key={i}
-                  className="flex-1 bg-amber-300/70 rounded-full"
-                  style={{ height: `${30 + ((i * 23) % 60)}%` }}
-                />
-              ))}
-            </div>
+          <div className="flex gap-[2px] h-2">
+            <div className="w-full bg-[#2A5847] border border-[#3E7D65]" />
           </div>
-          <div className="absolute -top-0.5 bottom-0 left-[44%] w-px bg-white/90 shadow-[0_0_6px_rgba(255,255,255,0.6)]" />
+          <div className="absolute top-0 bottom-0 left-[46%] w-[1.5px] bg-[#1473E6]" />
         </div>
       </div>
     );
@@ -174,45 +151,35 @@ const WorkspacePreview: React.FC<{ appId: StudioAppId }> = ({ appId }) => {
 
   if (appId === 'effect') {
     return (
-      <div className="relative h-32 w-full rounded-lg bg-[#08080A] border border-white/[0.06] overflow-hidden p-2.5 flex flex-col gap-2">
-        {/* Mini motion curve stage */}
-        <div className="relative flex-1 rounded bg-gradient-to-br from-violet-950/60 via-[#120D1D] to-[#0A090E] border border-violet-400/20 overflow-hidden">
-          <svg viewBox="0 0 220 72" className="w-full h-full">
-            <defs>
-              <linearGradient id="kromaFxGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.3" />
-                <stop offset="50%" stopColor="#C4B5FD" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.85" />
-              </linearGradient>
-            </defs>
-            <path d="M0 54 H220 M0 36 H220 M0 18 H220" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+      <div className="h-[116px] w-full bg-[#181818] border border-[#353535] rounded-[2px] p-2 flex flex-col gap-1.5">
+        <div className="relative flex-1 bg-[#111111] border border-[#303030] overflow-hidden">
+          <svg viewBox="0 0 220 68" className="w-full h-full">
+            <path d="M0 51 H220 M0 34 H220 M0 17 H220 M55 0 V68 M110 0 V68 M165 0 V68" stroke="#262626" strokeWidth="1" />
             <path
-              d="M14 58 C 68 58, 76 16, 122 22 C 166 28, 174 12, 208 12"
+              d="M12 56 C 64 56, 76 16, 122 22 C 166 28, 174 12, 208 12"
               fill="none"
-              stroke="url(#kromaFxGrad)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
+              stroke="#1473E6"
+              strokeWidth="1.8"
             />
-            <polygon points="14,54 18,58 14,62 10,58" fill="#FFFFFF" />
-            <polygon points="122,18 126,22 122,26 118,22" fill="#22D3EE" />
-            <polygon points="208,8 212,12 208,16 204,12" fill="#C4B5FD" />
+            <polygon points="12,52 16,56 12,60 8,56" fill="#EBEBEB" stroke="#1473E6" strokeWidth="1" />
+            <polygon points="122,18 126,22 122,26 118,22" fill="#1473E6" />
+            <polygon points="208,8 212,12 208,16 204,12" fill="#EBEBEB" stroke="#1473E6" strokeWidth="1" />
           </svg>
-          <span className="absolute top-1.5 right-2 text-[9px] font-mono text-violet-300/90 tracking-wider">
-            GLOW · FX
+          <span className="absolute top-1 right-1.5 text-[9px] font-mono text-[#8A8A8A]">
+            BEZIER
           </span>
         </div>
-        {/* Mini keyframe lanes */}
-        <div className="space-y-1.5 px-1">
+        <div className="space-y-1.5 pt-1 border-t border-[#2E2E2E] px-1">
           <div className="relative h-2 flex items-center">
-            <div className="w-full h-px bg-violet-400/25" />
-            <span className="absolute left-[12%] w-2 h-2 rotate-45 bg-violet-300 border border-zinc-950" />
-            <span className="absolute left-[48%] w-2 h-2 rotate-45 bg-cyan-300 border border-zinc-950" />
-            <span className="absolute left-[82%] w-2 h-2 rotate-45 bg-violet-300 border border-zinc-950" />
+            <div className="w-full h-px bg-[#383838]" />
+            <span className="absolute left-[14%] w-2 h-2 rotate-45 bg-[#1473E6] border border-[#141414]" />
+            <span className="absolute left-[48%] w-2 h-2 rotate-45 bg-[#EBEBEB] border border-[#141414]" />
+            <span className="absolute left-[84%] w-2 h-2 rotate-45 bg-[#1473E6] border border-[#141414]" />
           </div>
           <div className="relative h-2 flex items-center">
-            <div className="w-full h-px bg-cyan-400/20" />
-            <span className="absolute left-[26%] w-2 h-2 rotate-45 bg-cyan-300 border border-zinc-950" />
-            <span className="absolute left-[68%] w-2 h-2 rotate-45 bg-white border border-zinc-950" />
+            <div className="w-full h-px bg-[#383838]" />
+            <span className="absolute left-[28%] w-2 h-2 rotate-45 bg-[#8E8E8E] border border-[#141414]" />
+            <span className="absolute left-[68%] w-2 h-2 rotate-45 bg-[#1473E6] border border-[#141414]" />
           </div>
         </div>
       </div>
@@ -220,42 +187,43 @@ const WorkspacePreview: React.FC<{ appId: StudioAppId }> = ({ appId }) => {
   }
 
   return (
-    <div className="relative h-32 w-full rounded-lg bg-[#08080A] border border-white/[0.06] overflow-hidden p-2.5 flex gap-2">
-      {/* Mini photo canvas */}
-      <div className="relative flex-1 rounded bg-gradient-to-br from-amber-950/40 via-[#151310] to-[#0A0A0C] border border-amber-400/20 overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_65%_30%,rgba(251,191,36,0.2),transparent_55%)]" />
-        <div className="absolute inset-3 rounded-sm border border-dashed border-amber-300/25" />
-        <div className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 border border-white/10 text-[8px] font-mono text-amber-300">
-          PNG · LUT
-        </div>
+    <div className="h-[116px] w-full bg-[#181818] border border-[#353535] rounded-[2px] p-2 flex gap-1.5">
+      <div
+        className="relative flex-1 border border-[#303030] flex items-center justify-center"
+        style={{
+          backgroundColor: '#1E1E1E',
+          backgroundImage:
+            'linear-gradient(45deg, #272727 25%, transparent 25%), linear-gradient(-45deg, #272727 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #272727 75%), linear-gradient(-45deg, transparent 75%, #272727 75%)',
+          backgroundSize: '12px 12px',
+          backgroundPosition: '0 0, 0 6px, 6px -6px, -6px 0px',
+        }}
+      >
+        <div className="w-10 h-14 bg-[#2A4D6E] border border-[#EBEBEB]/60" />
+        <span className="absolute bottom-1 left-1 px-1 py-0.5 bg-[#181818] border border-[#353535] text-[8px] font-mono text-[#CCCCCC]">
+          ALPHA
+        </span>
       </div>
-      {/* Mini Photoshop-style layers stack */}
-      <div className="w-24 rounded bg-[#111114] border border-white/[0.06] p-1.5 flex flex-col gap-1">
-        <span className="text-[8px] font-mono text-zinc-500 uppercase tracking-wider px-0.5">
+      <div className="w-[82px] bg-[#232323] border border-[#303030] p-1 flex flex-col gap-1">
+        <span className="text-[8px] font-mono text-[#8A8A8A] uppercase px-0.5 border-b border-[#303030] pb-0.5">
           Layers
         </span>
         {[
-          { label: 'Title', active: false, swatch: 'bg-indigo-400/70' },
-          { label: 'Portrait', active: true, swatch: 'bg-amber-400/80' },
-          { label: 'Backdrop', active: false, swatch: 'bg-zinc-600' },
+          { label: 'Title', active: false, bg: 'bg-[#6A3D61]' },
+          { label: 'Cutout', active: true, bg: 'bg-[#2A4D6E]' },
+          { label: 'Base', active: false, bg: 'bg-[#424242]' },
         ].map((layer) => (
           <div
             key={layer.label}
-            className={`flex items-center gap-1.5 px-1 py-1 rounded text-[9px] ${
+            className={`flex items-center gap-1 px-1 py-0.5 rounded-[2px] text-[9px] ${
               layer.active
-                ? 'bg-amber-500/15 border border-amber-400/35 text-white'
-                : 'bg-white/[0.03] border border-transparent text-zinc-400'
+                ? 'bg-[#1473E6]/25 border border-[#1473E6] text-[#FFFFFF]'
+                : 'bg-[#1C1C1C] border border-transparent text-[#A8A8A8]'
             }`}
           >
-            <span className={`w-2.5 h-2.5 rounded-[2px] shrink-0 ${layer.swatch}`} />
+            <span className={`w-2 h-2 rounded-[1px] shrink-0 ${layer.bg}`} />
             <span className="truncate">{layer.label}</span>
           </div>
         ))}
-        <div className="mt-auto pt-1 border-t border-white/[0.05] space-y-1">
-          <div className="h-1 w-full rounded-full bg-white/10 overflow-hidden">
-            <div className="h-full w-3/4 bg-amber-400/80" />
-          </div>
-        </div>
       </div>
     </div>
   );
@@ -318,17 +286,17 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
     persistInstalled(next);
   };
 
-  const renderDownloadButton = (compact = false) => {
+  const renderDesktopDownload = (fullWidth = false) => {
     if (runningDesktopApp) {
       return (
-        <span
-          className={`flex items-center gap-1.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold ${
-            compact ? 'px-3 py-1.5' : 'px-4 py-2'
+        <div
+          className={`flex items-center gap-1.5 rounded-[3px] bg-[#2C2C2C] border border-[#3E3E3E] text-[#D4D4D4] text-[11px] font-medium px-2.5 py-1.5 ${
+            fullWidth ? 'w-full justify-center' : ''
           }`}
         >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>{compact ? 'Desktop App' : 'Installed on Desktop'}</span>
-        </span>
+          <Check className="w-3.5 h-3.5 text-[#378EF0]" />
+          <span>Desktop App</span>
+        </div>
       );
     }
 
@@ -338,119 +306,111 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
         download="Kroma-Studio-Setup.zip"
         target="_blank"
         rel="noopener noreferrer"
-        className={`flex items-center gap-2 rounded-md bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition-colors ${
-          compact ? 'px-3 py-1.5' : 'px-4 py-2'
+        className={`flex items-center justify-center gap-1.5 rounded-[3px] bg-[#2C2C2C] hover:bg-[#383838] border border-[#454545] text-[#EBEBEB] text-[11.5px] font-medium px-3 py-1.5 transition-colors ${
+          fullWidth ? 'w-full' : ''
         }`}
       >
-        <Download className="w-3.5 h-3.5 stroke-[2.2]" />
-        <span>Download</span>
+        <Download className="w-3.5 h-3.5" />
+        <span>Download Desktop</span>
       </a>
     );
   };
 
-  const renderCard = (app: LauncherAppDef) => {
+  const renderWorkspaceCard = (app: LauncherAppDef) => {
     const isAppInstalled = isInstalledForApp(app.id);
     const isDownloadingThis = downloadingAppId === app.id;
 
     return (
       <div
         key={app.id}
-        className={`group relative rounded-2xl bg-[#111114] border border-white/[0.08] ${app.accentBorderHover} p-4 flex flex-col justify-between gap-4 transition-all duration-200 overflow-hidden shadow-xl`}
+        className="bg-[#1D1D1D] border border-[#353535] hover:border-[#525252] rounded-[3px] p-3.5 flex flex-col justify-between gap-3.5 transition-colors"
       >
-        <div
-          className={`pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b ${app.accentGlow} opacity-60 group-hover:opacity-100 transition-opacity`}
-        />
-
-        <div className="relative space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${app.accentIcon}`}
-              >
+              <div className="w-7 h-7 rounded-[2px] bg-[#2C2C2C] border border-[#3E3E3E] flex items-center justify-center shrink-0">
                 {app.icon}
               </div>
               <div className="min-w-0">
-                <h3 className="text-[14px] font-semibold text-white truncate">{app.name}</h3>
-                <span className={`text-[10.5px] font-medium block leading-tight ${app.accentText}`}>
-                  {app.badge}
+                <h3 className="text-[13px] font-semibold text-[#EBEBEB] truncate leading-tight">
+                  {app.name}
+                </h3>
+                <span className="text-[10.5px] text-[#9A9A9A] block leading-tight mt-0.5">
+                  {app.role}
                 </span>
               </div>
             </div>
 
             {isAppInstalled ? (
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Ready
-              </span>
+              <span className="text-[10px] font-mono text-[#378EF0] shrink-0">READY</span>
             ) : (
-              <span className="text-[10px] font-mono text-zinc-500 shrink-0">{app.sizeLabel}</span>
+              <span className="text-[10px] font-mono text-[#7E7E7E] shrink-0">{app.sizeLabel}</span>
             )}
           </div>
 
-          <WorkspacePreview appId={app.id} />
+          <WorkspaceDiagram appId={app.id} />
 
-          <p className="text-[11.5px] text-zinc-400 leading-relaxed">{app.tagline}</p>
+          <p className="text-[11.5px] text-[#A8A8A8] leading-relaxed">{app.description}</p>
 
-          <ul className="space-y-1 pt-0.5">
-            {app.highlights.map((item) => (
-              <li key={item} className="text-[11px] text-zinc-300/90 flex items-center gap-2">
-                <span className={`w-1 h-1 rounded-full shrink-0 bg-current ${app.accentText}`} />
+          <ul className="space-y-1 border-t border-[#2E2E2E] pt-2.5">
+            {app.specs.map((item) => (
+              <li key={item} className="text-[11px] text-[#C4C4C4] flex items-center gap-2">
+                <span className="w-1 h-1 bg-[#7A7A7A] shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="relative pt-3 border-t border-white/[0.06]">
+        <div className="pt-2.5 border-t border-[#2E2E2E]">
           {isDownloadingThis ? (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-zinc-300">
+              <div className="flex items-center justify-between text-[11px] text-[#CFCFCF]">
                 <span className="flex items-center gap-1.5">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                  Installing...
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1473E6]" />
+                  Preparing workspace...
                 </span>
                 <span className="font-mono tabular-nums">{appProgress}%</span>
               </div>
-              <div className="w-full h-1.5 bg-white/[0.08] rounded-full overflow-hidden">
+              <div className="w-full h-1 bg-[#353535] overflow-hidden">
                 <div
-                  className="h-full bg-white transition-all duration-150"
+                  className="h-full bg-[#1473E6] transition-all duration-150"
                   style={{ width: `${appProgress}%` }}
                 />
               </div>
             </div>
           ) : isAppInstalled ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   onLaunchApp(app.id);
                   if (!standalone) onClose();
                 }}
-                className="flex-1 py-2 px-3 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 py-1.5 px-3 rounded-[3px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-[12px] font-medium transition-colors cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5 fill-zinc-950" />
-                <span>Open</span>
+                Open
               </button>
               {!runningDesktopApp && (
                 <button
                   type="button"
                   onClick={() => handleRemoveApp(app.id)}
-                  className="p-2 rounded-lg bg-[#0B0B0D] border border-white/[0.08] text-zinc-500 hover:text-red-400 hover:border-red-500/30 transition-colors cursor-pointer"
-                  title={`Uninstall ${app.name}`}
+                  className="p-1.5 rounded-[3px] bg-[#2C2C2C] hover:bg-[#383838] border border-[#3E3E3E] text-[#A8A8A8] hover:text-[#EBEBEB] transition-colors cursor-pointer"
+                  title={`Remove ${app.name}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => handleDownloadApp(app)}
                 disabled={Boolean(downloadingAppId)}
-                className="flex-1 py-2 px-3 rounded-lg bg-white hover:bg-zinc-200 disabled:opacity-50 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 py-1.5 px-3 rounded-[3px] bg-[#1473E6] hover:bg-[#0D66D0] disabled:opacity-50 text-white text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 stroke-[2.2]" />
+                <Download className="w-3.5 h-3.5" />
                 <span>Install App</span>
               </button>
               <button
@@ -459,8 +419,8 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
                   onLaunchApp(app.id);
                   if (!standalone) onClose();
                 }}
-                className="p-2 rounded-lg bg-[#0B0B0D] border border-white/[0.08] text-zinc-400 hover:text-white hover:border-white/25 transition-colors cursor-pointer"
-                title={`Quick open ${app.name}`}
+                className="p-1.5 rounded-[3px] bg-[#2C2C2C] hover:bg-[#383838] border border-[#3E3E3E] text-[#C4C4C4] hover:text-white transition-colors cursor-pointer"
+                title={`Open ${app.name} now`}
               >
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
@@ -473,48 +433,87 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
 
   if (standalone) {
     return (
-      <div className="w-screen h-screen bg-[#070709] text-zinc-100 flex flex-col overflow-hidden select-none relative">
-        {/* Subtle ambient studio lighting */}
-        <div className="pointer-events-none fixed inset-0 overflow-hidden">
-          <div className="absolute -top-40 left-1/4 w-[520px] h-[520px] rounded-full bg-sky-500/[0.05] blur-[120px]" />
-          <div className="absolute -top-32 right-1/4 w-[480px] h-[480px] rounded-full bg-violet-500/[0.05] blur-[120px]" />
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[560px] h-[300px] rounded-full bg-amber-500/[0.03] blur-[120px]" />
-        </div>
-
-        {/* Clean Top Bar: Kroma + Download */}
-        <header className="relative z-10 h-14 bg-[#09090B]/85 backdrop-blur-md border-b border-white/[0.07] px-6 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <img
-              src={kromaIconUrl}
-              alt="Kroma"
-              className="w-7 h-7 rounded-lg shrink-0 shadow-md"
-            />
-            <span className="font-semibold tracking-tight text-white text-base">Kroma</span>
-          </div>
-
-          <div className="flex items-center gap-3">{renderDownloadButton(false)}</div>
-        </header>
-
-        {/* Main Home Screen Content */}
-        <main className="relative z-10 flex-1 overflow-y-auto flex items-center justify-center p-6 sm:p-8">
-          <div className="w-full max-w-5xl space-y-7">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="space-y-2 max-w-xl">
-                <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
-                  Kroma Creative Suite
-                </h1>
-                <p className="text-sm text-zinc-400 leading-relaxed">
-                  Choose a dedicated studio workspace for timeline video editing, keyframe visual
-                  effects, or layered image retouching.
-                </p>
-              </div>
-              <div className="text-xs font-mono text-zinc-500 shrink-0">
-                {installedCount} / {STUDIO_APPS.length} installed
-              </div>
+      <div className="w-screen h-screen bg-[#232323] text-[#EBEBEB] flex overflow-hidden select-none">
+        {/* Adobe Premiere Pro Style Left Sidebar */}
+        <aside className="w-[224px] bg-[#1C1C1C] border-r border-[#353535] flex flex-col justify-between shrink-0">
+          <div>
+            <div className="h-12 px-4 flex items-center gap-2.5 border-b border-[#2E2E2E]">
+              <img
+                src={kromaIconUrl}
+                alt="Kroma"
+                className="w-6 h-6 rounded-[3px] shrink-0"
+              />
+              <span className="font-semibold tracking-tight text-[#EBEBEB] text-[14px]">
+                Kroma Studio
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {STUDIO_APPS.map((app) => renderCard(app))}
+            <div className="p-2.5 space-y-2">
+              <button
+                type="button"
+                onClick={() => onLaunchApp('video')}
+                className="w-full py-1.5 px-3 rounded-[3px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-[12px] font-medium text-center transition-colors cursor-pointer"
+              >
+                New Project
+              </button>
+              <button
+                type="button"
+                onClick={() => onLaunchApp('photo')}
+                className="w-full py-1.5 px-3 rounded-[3px] bg-[#2C2C2C] hover:bg-[#383838] border border-[#424242] text-[#EBEBEB] text-[12px] font-medium text-center transition-colors cursor-pointer"
+              >
+                Open Photo Lab
+              </button>
+            </div>
+
+            <nav className="mt-2 px-2 space-y-0.5 text-[12px]">
+              <div className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-[3px] bg-[#2B2B2B] text-white font-medium border-l-2 border-[#1473E6]">
+                <Home className="w-3.5 h-3.5 text-[#EBEBEB]" />
+                <span>Home</span>
+              </div>
+              {STUDIO_APPS.map((app) => (
+                <button
+                  key={app.id}
+                  type="button"
+                  onClick={() => onLaunchApp(app.id)}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[3px] text-[#B0B0B0] hover:text-white hover:bg-[#2A2A2A] transition-colors cursor-pointer text-left"
+                >
+                  {app.icon}
+                  <span className="truncate">{app.name}</span>
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          <div className="p-3 border-t border-[#2E2E2E] space-y-2">
+            {renderDesktopDownload(true)}
+            <div className="text-[10px] font-mono text-[#7E7E7E] flex items-center justify-between px-0.5">
+              <span>INSTALLED</span>
+              <span>{installedCount} / {STUDIO_APPS.length}</span>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Flat Workspace Area */}
+        <main className="flex-1 bg-[#232323] overflow-y-auto flex flex-col">
+          <div className="h-12 px-7 border-b border-[#353535] bg-[#202020] flex items-center justify-between shrink-0">
+            <h1 className="text-[14px] font-semibold text-[#EBEBEB]">Workspaces</h1>
+            <span className="text-[11px] font-mono text-[#8A8A8A]">
+              KROMA SUITE · {installedCount}/{STUDIO_APPS.length} READY
+            </span>
+          </div>
+
+          <div className="flex-1 p-7 max-w-5xl w-full space-y-6">
+            <div className="space-y-1">
+              <h2 className="text-[20px] font-semibold tracking-tight text-[#EBEBEB]">
+                Start a project
+              </h2>
+              <p className="text-[12.5px] text-[#9E9E9E]">
+                Open a dedicated workspace for video editing, keyframe effects, or layered photo retouching.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              {STUDIO_APPS.map((app) => renderWorkspaceCard(app))}
             </div>
           </div>
         </main>
@@ -525,38 +524,36 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
   return (
     <div
       onMouseDown={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 select-none"
     >
       <div
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl bg-[#0B0B0E] border border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden text-zinc-100 flex flex-col max-h-[90vh]"
+        className="w-full max-w-4xl bg-[#232323] border border-[#3E3E3E] rounded-[3px] shadow-2xl overflow-hidden text-[#EBEBEB] flex flex-col max-h-[90vh]"
       >
-        <div className="h-12 bg-[#111114] border-b border-white/[0.06] px-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-md bg-white text-zinc-950 flex items-center justify-center">
-              <Layers className="w-4 h-4" />
-            </div>
-            <span className="text-sm font-semibold text-white">Kroma Home</span>
-            <span className="text-[11px] font-mono text-zinc-500 hidden sm:inline">
-              {installedCount} / {STUDIO_APPS.length} installed
+        <div className="h-10 bg-[#1C1C1C] border-b border-[#353535] px-3.5 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <Layers className="w-3.5 h-3.5 text-[#CCCCCC]" />
+            <span className="text-[12.5px] font-semibold text-[#EBEBEB]">Kroma Workspaces</span>
+            <span className="text-[10.5px] font-mono text-[#7E7E7E] hidden sm:inline ml-1">
+              {installedCount}/{STUDIO_APPS.length} ready
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            {renderDownloadButton(true)}
+            {renderDesktopDownload(false)}
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
-              title="Close launcher"
+              className="p-1 rounded-[2px] text-[#A8A8A8] hover:text-white hover:bg-[#323232] transition-colors cursor-pointer"
+              title="Close"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div className="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-4">
-          {STUDIO_APPS.map((app) => renderCard(app))}
+        <div className="p-4 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-3">
+          {STUDIO_APPS.map((app) => renderWorkspaceCard(app))}
         </div>
       </div>
     </div>

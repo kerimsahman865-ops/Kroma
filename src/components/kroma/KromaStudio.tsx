@@ -1492,7 +1492,7 @@ export const KromaStudio: React.FC = () => {
   }
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[#09090B] text-zinc-100 overflow-hidden select-none font-sans">
+    <div className="w-screen h-screen flex flex-col bg-[#141414] text-[#EBEBEB] overflow-hidden select-none font-sans">
       <KromaCommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
@@ -1559,7 +1559,7 @@ export const KromaStudio: React.FC = () => {
           onToggleBrush={() => setActiveTool((t) => (t === 'brush' ? 'select' : 'brush'))}
         />
       ) : (
-        <div className="flex-1 flex flex-col h-full overflow-hidden">
+        <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#141414] gap-[3px] pb-[3px]">
           <KromaHeader
             activeApp={activeApp}
             projectTitle={projectTitle}
@@ -1605,7 +1605,7 @@ export const KromaStudio: React.FC = () => {
             onChangeMasterVolume={handleMasterVolumeChange}
           />
 
-          <div className="flex-1 flex min-h-0 overflow-hidden">
+          <div className="flex-1 flex min-h-0 overflow-hidden gap-[3px] px-[3px]">
             <KromaAssetBin
               activeApp={activeApp}
               requestedTab={requestedRailTab}
@@ -1677,42 +1677,44 @@ export const KromaStudio: React.FC = () => {
             )}
           </div>
 
-          {activeApp === 'photo' ? (
-            <KromaLayersPanel
-              clips={visibleClips}
-              selectedClipId={selectedClipId}
-              onSelectClip={(id) => setSelectedClipId(id)}
-              onToggleHidden={handleToggleLayerHidden}
-              onReorderLayer={handleReorderLayer}
-              onDuplicateClip={handleDuplicateClip}
-              onDeleteClip={handleDeleteClip}
-              onUpdateTransform={handleUpdateTransform}
-              onAddImageFile={handleAddPhotoFiles}
-              onAddQuickLayer={handleAddQuickPhotoLayer}
-              onRemoveBackground={(id) => handleRemoveBackground(id)}
-              onRestoreBackground={handleRestoreBackground}
-              bgProcessingClipId={bgProcessingClipId}
-              bgProgress={bgProgress}
-            />
-          ) : (
-            <KromaTimeline
-              activeApp={activeApp}
-              clips={clips}
-              currentTime={currentTime}
-              duration={sequenceDuration}
-              isPlaying={isPlaying}
-              onSeek={setCurrentTime}
-              selectedClipId={selectedClipId}
-              onSelectClip={setSelectedClipId}
-              onSplitClip={handleSplitClip}
-              onDuplicateClip={handleDuplicateClip}
-              onDeleteClip={handleDeleteClip}
-              onSetClipSpeed={handleSetClipSpeed}
-              onMoveClip={handleMoveClip}
-              onTrimClip={handleTrimClip}
-              onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
-            />
-          )}
+          <div className="px-[3px] shrink-0">
+            {activeApp === 'photo' ? (
+              <KromaLayersPanel
+                clips={visibleClips}
+                selectedClipId={selectedClipId}
+                onSelectClip={(id) => setSelectedClipId(id)}
+                onToggleHidden={handleToggleLayerHidden}
+                onReorderLayer={handleReorderLayer}
+                onDuplicateClip={handleDuplicateClip}
+                onDeleteClip={handleDeleteClip}
+                onUpdateTransform={handleUpdateTransform}
+                onAddImageFile={handleAddPhotoFiles}
+                onAddQuickLayer={handleAddQuickPhotoLayer}
+                onRemoveBackground={(id) => handleRemoveBackground(id)}
+                onRestoreBackground={handleRestoreBackground}
+                bgProcessingClipId={bgProcessingClipId}
+                bgProgress={bgProgress}
+              />
+            ) : (
+              <KromaTimeline
+                activeApp={activeApp}
+                clips={clips}
+                currentTime={currentTime}
+                duration={sequenceDuration}
+                isPlaying={isPlaying}
+                onSeek={setCurrentTime}
+                selectedClipId={selectedClipId}
+                onSelectClip={setSelectedClipId}
+                onSplitClip={handleSplitClip}
+                onDuplicateClip={handleDuplicateClip}
+                onDeleteClip={handleDeleteClip}
+                onSetClipSpeed={handleSetClipSpeed}
+                onMoveClip={handleMoveClip}
+                onTrimClip={handleTrimClip}
+                onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+              />
+            )}
+          </div>
         </div>
       )}
     </div>

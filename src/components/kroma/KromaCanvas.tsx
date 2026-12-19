@@ -24,6 +24,7 @@ import {
   Move,
   Brush,
   RotateCw,
+  Menu,
 } from 'lucide-react';
 
 interface KromaCanvasProps {
@@ -78,30 +79,10 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   const lastMousePos = useRef<{ x: number; y: number } | null>(null);
 
   const isPhotoMode = activeApp === 'photo';
-  const accentRing =
-    activeApp === 'effect'
-      ? 'border-violet-400'
-      : activeApp === 'photo'
-      ? 'border-amber-400'
-      : 'border-sky-400';
-  const accentBoxBorder =
-    activeApp === 'effect'
-      ? 'border-violet-400/85'
-      : activeApp === 'photo'
-      ? 'border-amber-400/85'
-      : 'border-sky-400/85';
-  const accentBadgeBg =
-    activeApp === 'effect'
-      ? 'bg-violet-400 text-zinc-950'
-      : activeApp === 'photo'
-      ? 'bg-amber-400 text-zinc-950'
-      : 'bg-sky-400 text-zinc-950';
-  const accentStemBg =
-    activeApp === 'effect'
-      ? 'bg-violet-400/80'
-      : activeApp === 'photo'
-      ? 'bg-amber-400/80'
-      : 'bg-sky-400/80';
+  const accentRing = 'border-[#1473E6]';
+  const accentBoxBorder = 'border-[#1473E6]';
+  const accentBadgeBg = 'bg-[#1473E6] text-white';
+  const accentStemBg = 'bg-[#1473E6]';
 
   const getLogicalResolution = (ratio: AspectRatio) => {
     switch (ratio) {
@@ -406,13 +387,24 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#09090B] min-w-0 min-h-0 select-none">
-      {/* Unobstructed Preview Stage with extra margin so corner resize circles are always clearly visible */}
-      <div className="flex-1 flex items-center justify-center p-8 min-h-0 overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#232323] border border-[#353535] min-w-0 min-h-0 select-none overflow-hidden">
+      {/* Docked Premiere Pro Program Monitor Tab Bar */}
+      <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
+        <div className="h-full px-2.5 flex items-center gap-1.5 border-b-2 border-[#1473E6] text-[11.5px] font-medium text-[#EBEBEB] bg-[#232323]">
+          <span>{isPhotoMode ? 'Canvas' : 'Program: Sequence 01'}</span>
+          <Menu className="w-3 h-3 text-[#7E7E7E] ml-1" />
+        </div>
+        <span className="text-[10.5px] font-mono text-[#8A8A8A] tabular-nums pr-1">
+          {logicalWidth} × {logicalHeight}
+        </span>
+      </div>
+
+      {/* Preview Stage */}
+      <div className="flex-1 flex items-center justify-center p-7 min-h-0 overflow-hidden bg-[#161616]">
         <div
           ref={stageRef}
-          className={`relative rounded-sm border border-white/[0.1] shadow-2xl flex items-center justify-center transition-transform duration-150 overflow-visible ${
-            hasTransparentClip ? 'bg-[#17171b]' : 'bg-black'
+          className={`relative border border-[#2E2E2E] flex items-center justify-center transition-transform duration-150 overflow-visible ${
+            hasTransparentClip ? 'bg-[#1b1b1e]' : 'bg-black'
           } ${aspectClass()}`}
           style={{
             transform: `scale(${zoomLevel})`,
@@ -420,7 +412,7 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
             ...(hasTransparentClip
               ? {
                   backgroundImage:
-                    'linear-gradient(45deg, #242429 25%, transparent 25%), linear-gradient(-45deg, #242429 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #242429 75%), linear-gradient(-45deg, transparent 75%, #242429 75%)',
+                    'linear-gradient(45deg, #262626 25%, transparent 25%), linear-gradient(-45deg, #262626 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #262626 75%), linear-gradient(-45deg, transparent 75%, #262626 75%)',
                   backgroundSize: '20px 20px',
                   backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
                 }
@@ -435,7 +427,7 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseUp}
-            className={`w-full h-full object-contain rounded-sm ${
+            className={`w-full h-full object-contain ${
               activeTool === 'brush'
                 ? 'cursor-crosshair'
                 : activeTool === 'transform'
@@ -448,13 +440,13 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
           {clips.filter((c) => c.kind !== 'audio' && !c.hidden).length === 0 && (
             <div className="absolute inset-0 pointer-events-none flex items-center justify-center z-10">
               <div className="text-center px-6">
-                <p className="text-sm font-medium text-zinc-400">
+                <p className="text-[12.5px] font-medium text-[#8E8E8E]">
                   {isPhotoMode ? 'Import an image to start editing' : 'Import media to start editing'}
                 </p>
-                <p className="text-[11px] text-zinc-600 mt-1">
+                <p className="text-[11px] text-[#5C5C5C] mt-1">
                   {isPhotoMode
                     ? 'Use the Images panel or Layers panel below'
-                    : 'Use the Media panel on the left to add your files'}
+                    : 'Use the Media panel on the left to add files'}
                 </p>
               </div>
             </div>
@@ -462,13 +454,13 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
 
           {/* Center Snap Guides (shown while dragging near canvas center) */}
           {snapGuideX && (
-            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-px bg-cyan-400/80 pointer-events-none z-20" />
+            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-px bg-[#1473E6] pointer-events-none z-20" />
           )}
           {snapGuideY && (
-            <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-px bg-cyan-400/80 pointer-events-none z-20" />
+            <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-px bg-[#1473E6] pointer-events-none z-20" />
           )}
 
-          {/* Interactive Transform Box with Clearly Visible Circular Corner Resize Handles + Rotation Handle */}
+          {/* Interactive Transform Box with Corner Resize Handles + Rotation Handle */}
           {overlayBox && (
             <div
               className={`absolute pointer-events-none border-[1.5px] z-30 ${accentBoxBorder}`}
@@ -484,13 +476,13 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
               {/* Live Size / Angle Feedback Badge */}
               {(isResizing || isRotating) && (
                 <div
-                  className={`absolute -top-11 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded font-mono text-[10px] font-bold shadow-lg whitespace-nowrap ${accentBadgeBg}`}
+                  className={`absolute -top-9 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold whitespace-nowrap ${accentBadgeBg}`}
                 >
                   {isRotating ? `${overlayBox.rotation}°` : `${Math.round(overlayBox.scale * 100)}%`}
                 </div>
               )}
 
-              {/* Top Circular Rotation Handle */}
+              {/* Top Rotation Handle */}
               <div
                 className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center ${
                   overlayBox.isNearFullFrame ? 'top-2' : '-top-7'
@@ -499,44 +491,44 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
                 <button
                   type="button"
                   onMouseDown={startRotate}
-                  className={`pointer-events-auto w-5 h-5 rounded-full bg-white border-2 ${accentRing} shadow-lg flex items-center justify-center text-zinc-900 cursor-grab active:cursor-grabbing hover:scale-125 transition-transform`}
+                  className={`pointer-events-auto w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} flex items-center justify-center text-[#141414] cursor-grab active:cursor-grabbing hover:scale-125 transition-transform`}
                   title="Drag to rotate"
                 >
                   <RotateCw className="w-2.5 h-2.5" />
                 </button>
-                {!overlayBox.isNearFullFrame && <div className={`w-px h-2 ${accentStemBg}`} />}
+                {!overlayBox.isNearFullFrame && <div className={`w-px h-2.5 ${accentStemBg}`} />}
               </div>
 
-              {/* 4 Circular Corner Resize Handles (clearly visible at every scale including 100%) */}
+              {/* 4 Corner Resize Handles */}
               <button
                 type="button"
                 onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-5 h-5 rounded-full bg-white border-[2.5px] ${accentRing} shadow-[0_0_10px_rgba(0,0,0,0.8)] cursor-nwse-resize hover:scale-125 transition-transform ${
-                  overlayBox.isNearFullFrame ? '-top-1.5 -left-1.5' : '-top-2.5 -left-2.5'
+                className={`pointer-events-auto absolute w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} cursor-nwse-resize hover:scale-125 transition-transform ${
+                  overlayBox.isNearFullFrame ? '-top-1.5 -left-1.5' : '-top-2 -left-2'
                 }`}
                 title="Drag corner to resize"
               />
               <button
                 type="button"
                 onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-5 h-5 rounded-full bg-white border-[2.5px] ${accentRing} shadow-[0_0_10px_rgba(0,0,0,0.8)] cursor-nesw-resize hover:scale-125 transition-transform ${
-                  overlayBox.isNearFullFrame ? '-top-1.5 -right-1.5' : '-top-2.5 -right-2.5'
+                className={`pointer-events-auto absolute w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} cursor-nesw-resize hover:scale-125 transition-transform ${
+                  overlayBox.isNearFullFrame ? '-top-1.5 -right-1.5' : '-top-2 -right-2'
                 }`}
                 title="Drag corner to resize"
               />
               <button
                 type="button"
                 onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-5 h-5 rounded-full bg-white border-[2.5px] ${accentRing} shadow-[0_0_10px_rgba(0,0,0,0.8)] cursor-nesw-resize hover:scale-125 transition-transform ${
-                  overlayBox.isNearFullFrame ? '-bottom-1.5 -left-1.5' : '-bottom-2.5 -left-2.5'
+                className={`pointer-events-auto absolute w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} cursor-nesw-resize hover:scale-125 transition-transform ${
+                  overlayBox.isNearFullFrame ? '-bottom-1.5 -left-1.5' : '-bottom-2 -left-2'
                 }`}
                 title="Drag corner to resize"
               />
               <button
                 type="button"
                 onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-5 h-5 rounded-full bg-white border-[2.5px] ${accentRing} shadow-[0_0_10px_rgba(0,0,0,0.8)] cursor-nwse-resize hover:scale-125 transition-transform ${
-                  overlayBox.isNearFullFrame ? '-bottom-1.5 -right-1.5' : '-bottom-2.5 -right-2.5'
+                className={`pointer-events-auto absolute w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} cursor-nwse-resize hover:scale-125 transition-transform ${
+                  overlayBox.isNearFullFrame ? '-bottom-1.5 -right-1.5' : '-bottom-2 -right-2'
                 }`}
                 title="Drag corner to resize"
               />
@@ -565,29 +557,35 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
         </div>
       </div>
 
-      {/* Docked Viewport & Transport Strip */}
-      <div className="h-10 bg-[#0D0D0F] border-t border-white/[0.06] px-4 flex items-center justify-between gap-4 shrink-0">
-        {/* Left: Tools & Guides */}
-        <div className="flex items-center gap-1">
-          {tools.map((t) => {
-            const isActive = activeTool === t.id;
-            return (
-              <button
-                key={t.id}
-                onClick={() => onChangeTool(t.id)}
-                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-white/[0.12] text-white'
-                    : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]'
-                }`}
-                title={t.label}
-              >
-                {t.icon}
-              </button>
-            );
-          })}
+      {/* Premiere Pro Transport & Monitor Controls Strip */}
+      <div className="h-[36px] bg-[#232323] border-t border-[#353535] px-3 flex items-center justify-between gap-3 shrink-0">
+        {/* Left: Blue Timecode Readout (classic Premiere) + Tools */}
+        <div className="flex items-center gap-2">
+          {!isPhotoMode && (
+            <div className="font-mono text-[12px] font-medium tabular-nums text-[#378EF0] pr-2 border-r border-[#353535] hidden sm:block">
+              {formatTimecode(currentTime)}
+            </div>
+          )}
 
-          <div className="h-3.5 w-px bg-white/[0.08] mx-1.5" />
+          <div className="flex items-center gap-0.5">
+            {tools.map((t) => {
+              const isActive = activeTool === t.id;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => onChangeTool(t.id)}
+                  className={`p-1 rounded-[2px] border transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#1473E6]/25 border-[#1473E6] text-[#EBEBEB]'
+                      : 'border-transparent text-[#9E9E9E] hover:text-white hover:bg-[#323232]'
+                  }`}
+                  title={t.label}
+                >
+                  {t.icon}
+                </button>
+              );
+            })}
+          </div>
 
           <button
             onClick={() => {
@@ -595,75 +593,70 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
               else if (guideMode === 'thirds') setGuideMode('safe');
               else setGuideMode('none');
             }}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] border text-[10.5px] transition-colors cursor-pointer ${
               guideMode !== 'none'
-                ? 'bg-white/[0.1] text-zinc-100'
-                : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]'
+                ? 'bg-[#353535] border-[#4A4A4A] text-white'
+                : 'border-transparent text-[#9E9E9E] hover:text-white hover:bg-[#323232]'
             }`}
             title="Grid & safe area guides"
           >
-            <Grid className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">
-              {guideMode === 'none' ? 'Grid' : guideMode === 'thirds' ? 'Thirds' : 'Safe'}
+            <Grid className="w-3 h-3" />
+            <span className="hidden md:inline">
+              {guideMode === 'none' ? 'Guides' : guideMode === 'thirds' ? 'Thirds' : 'Safe'}
             </span>
           </button>
         </div>
 
-        {/* Center: Playback Transport (hidden in Photo mode) or Canvas Dimensions */}
+        {/* Center: Flat NLE Transport Controls */}
         {isPhotoMode ? (
-          <div className="font-mono text-[11px] text-zinc-400 tabular-nums">
-            {logicalWidth} × {logicalHeight} px
-            {selectedClip && (
-              <span className="text-amber-400/90 ml-2.5">
-                {Math.round((selectedClip.transform.scale || 1) * 100)}%
-              </span>
-            )}
+          <div className="font-mono text-[11px] text-[#A8A8A8] tabular-nums">
+            {selectedClip ? `${Math.round((selectedClip.transform.scale || 1) * 100)}% scale` : 'No layer selected'}
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <button
               onClick={() => stepFrame(-1)}
-              className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
-              title="Previous frame"
+              className="p-1 rounded-[2px] text-[#B8B8B8] hover:text-white hover:bg-[#323232] transition-colors cursor-pointer"
+              title="Step back 1 frame"
             >
               <SkipBack className="w-3.5 h-3.5" />
             </button>
 
             <button
               onClick={onTogglePlay}
-              className="w-7 h-7 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+              className="w-7 h-6 rounded-[2px] bg-[#323232] hover:bg-[#1473E6] border border-[#454545] hover:border-[#1473E6] text-[#EBEBEB] flex items-center justify-center transition-colors cursor-pointer"
               title="Play / Pause (Space)"
             >
               {isPlaying ? (
-                <Pause className="w-3.5 h-3.5 fill-zinc-950 stroke-zinc-950" />
+                <Pause className="w-3.5 h-3.5 fill-current" />
               ) : (
-                <Play className="w-3.5 h-3.5 fill-zinc-950 stroke-zinc-950 ml-0.5" />
+                <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
               )}
             </button>
 
             <button
               onClick={() => stepFrame(1)}
-              className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
-              title="Next frame"
+              className="p-1 rounded-[2px] text-[#B8B8B8] hover:text-white hover:bg-[#323232] transition-colors cursor-pointer"
+              title="Step forward 1 frame"
             >
               <SkipForward className="w-3.5 h-3.5" />
             </button>
 
-            <div className="font-mono text-[11px] tabular-nums pl-2 text-zinc-200">
-              <span>{formatTimecode(currentTime)}</span>
-              <span className="text-zinc-600 mx-1">/</span>
-              <span className="text-zinc-500">{formatTimecode(duration)}</span>
-            </div>
+            <span className="font-mono text-[11px] tabular-nums pl-2 text-[#8C8C8C] hidden md:inline">
+              {formatTimecode(duration)}
+            </span>
           </div>
         )}
 
-        {/* Right: Loop & Canvas Zoom */}
-        <div className="flex items-center gap-2">
+        {/* Right: Loop & Zoom */}
+        <div className="flex items-center gap-1.5">
           {!isPhotoMode && (
             <button
               onClick={() => setIsLooping(!isLooping)}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                isLooping ? 'text-white bg-white/[0.08]' : 'text-zinc-500 hover:text-zinc-200'
+              className={`p-1 rounded-[2px] border transition-colors cursor-pointer ${
+                isLooping
+                  ? 'text-[#378EF0] bg-[#1473E6]/15 border-[#1473E6]/60'
+                  : 'border-transparent text-[#8C8C8C] hover:text-white hover:bg-[#323232]'
               }`}
               title="Loop playback"
             >
@@ -674,13 +667,13 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
           <select
             value={zoomLevel}
             onChange={(e) => onChangeZoom(Number(e.target.value))}
-            className="bg-[#141417] border border-white/[0.06] text-zinc-300 text-[11px] font-mono rounded-md px-2 py-1 outline-none cursor-pointer"
-            title="Canvas zoom"
+            className="bg-[#181818] border border-[#3E3E3E] text-[#D4D4D4] text-[10.5px] font-mono rounded-[2px] px-1.5 py-0.5 outline-none cursor-pointer"
+            title="Monitor zoom"
           >
-            <option value={0.5} className="bg-[#141417]">50%</option>
-            <option value={0.75} className="bg-[#141417]">75%</option>
-            <option value={1} className="bg-[#141417]">Fit</option>
-            <option value={1.25} className="bg-[#141417]">125%</option>
+            <option value={0.5}>50%</option>
+            <option value={0.75}>75%</option>
+            <option value={1}>Fit</option>
+            <option value={1.25}>125%</option>
           </select>
         </div>
       </div>

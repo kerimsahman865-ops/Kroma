@@ -71,14 +71,14 @@ export const KromaCommandPalette: React.FC<KromaCommandPaletteProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-start justify-center pt-24 p-4 z-50 select-none"
+      className="fixed inset-0 bg-black/70 flex items-start justify-center pt-24 p-4 z-50 select-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-[#111113] border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-lg bg-[#232323] border border-[#424242] rounded-[3px] shadow-2xl overflow-hidden flex flex-col"
       >
-        <div className="px-3.5 py-2.5 border-b border-white/[0.06] flex items-center gap-2.5">
-          <Search className="w-4 h-4 text-zinc-500 shrink-0" />
+        <div className="px-3 py-2 bg-[#1C1C1C] border-b border-[#353535] flex items-center gap-2">
+          <Search className="w-3.5 h-3.5 text-[#8E8E8E] shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -88,16 +88,16 @@ export const KromaCommandPalette: React.FC<KromaCommandPaletteProps> = ({
               setSelectedIndex(0);
             }}
             placeholder="Search commands, formats, animations, or filters..."
-            className="w-full bg-transparent text-xs text-white placeholder-zinc-500 outline-none"
+            className="w-full bg-transparent text-[12px] text-[#EBEBEB] placeholder-[#7E7E7E] outline-none"
           />
-          <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-mono text-zinc-400">
+          <kbd className="px-1.5 py-0.5 rounded-[2px] bg-[#2C2C2C] border border-[#3E3E3E] text-[9.5px] font-mono text-[#A8A8A8]">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+        <div className="max-h-72 overflow-y-auto p-1 space-y-[1px]">
           {filtered.length === 0 ? (
-            <div className="p-6 text-center text-xs text-zinc-500">
+            <div className="p-6 text-center text-[11.5px] text-[#8E8E8E]">
               No results found for "{query}"
             </div>
           ) : (
@@ -111,18 +111,22 @@ export const KromaCommandPalette: React.FC<KromaCommandPaletteProps> = ({
                     onClose();
                   }}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between text-left transition-colors ${
-                    isSelected ? 'bg-white/[0.1] text-white' : 'text-zinc-300 hover:bg-white/[0.04]'
+                  className={`w-full px-2.5 py-1.5 rounded-[2px] flex items-center justify-between text-left transition-colors cursor-pointer ${
+                    isSelected ? 'bg-[#1473E6] text-white' : 'text-[#D4D4D4] hover:bg-[#2E2E2E]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="text-zinc-400 shrink-0">{item.icon}</div>
+                    <div className={isSelected ? 'text-white shrink-0' : 'text-[#9E9E9E] shrink-0'}>
+                      {item.icon}
+                    </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-zinc-100 truncate">{item.title}</p>
-                      <p className="text-[11px] text-zinc-500 truncate">{item.subtitle}</p>
+                      <p className="text-[12px] font-medium truncate">{item.title}</p>
+                      <p className={`text-[10.5px] truncate ${isSelected ? 'text-white/80' : 'text-[#8E8E8E]'}`}>
+                        {item.subtitle}
+                      </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono text-zinc-500 shrink-0 ml-2">
+                  <span className={`text-[10px] font-mono shrink-0 ml-2 ${isSelected ? 'text-white/80' : 'text-[#7E7E7E]'}`}>
                     {item.category}
                   </span>
                 </button>

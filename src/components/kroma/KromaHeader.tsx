@@ -13,7 +13,7 @@ import {
   Command,
   Volume2,
   VolumeX,
-  Layers,
+  Home,
 } from 'lucide-react';
 
 interface KromaHeaderProps {
@@ -59,55 +59,53 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
   masterVolume,
   onChangeMasterVolume,
 }) => {
+  const modeLabel =
+    activeApp === 'effect' ? 'Effects' : activeApp === 'photo' ? 'Photo' : 'Video';
+
   return (
-    <header className="h-11 bg-[#0B0B0D] border-b border-white/[0.06] px-3 flex items-center justify-between gap-4 select-none shrink-0 z-30">
-      {/* Left: Brand Mark, Project Title & Undo/Redo */}
-      <div className="flex items-center gap-2.5 min-w-0">
+    <header className="h-[38px] bg-[#1C1C1C] border-b border-[#353535] px-2.5 flex items-center justify-between gap-3 select-none shrink-0 z-30">
+      {/* Left: App Icon, Home/Projects, Mode & Project Name */}
+      <div className="flex items-center gap-2 min-w-0">
         <button
           type="button"
           onClick={onOpenProjects || onOpenLauncher}
-          className="flex items-center gap-2 shrink-0 pl-1 pr-1.5 py-1 rounded-md hover:bg-white/[0.05] transition-colors cursor-pointer"
+          className="flex items-center gap-2 shrink-0 px-1.5 py-1 rounded-[3px] hover:bg-[#2C2C2C] transition-colors cursor-pointer"
           title="Back to Projects"
         >
           <img
             src={kromaIconUrl}
             alt="Kroma"
-            className="w-5 h-5 rounded-md shrink-0"
+            className="w-[18px] h-[18px] rounded-[2px] shrink-0"
           />
-          <span className="font-semibold tracking-tight text-zinc-100 text-[13px] whitespace-nowrap">
+          <span className="font-semibold text-[#EBEBEB] text-[12.5px] whitespace-nowrap">
             Kroma
-          </span>
-          <span
-            className={`text-[11px] font-medium whitespace-nowrap ${
-              activeApp === 'effect'
-                ? 'text-violet-400'
-                : activeApp === 'photo'
-                ? 'text-amber-400'
-                : 'text-sky-400'
-            }`}
-          >
-            {activeApp === 'effect' ? 'Effects' : activeApp === 'photo' ? 'Photo' : 'Video'}
           </span>
         </button>
 
-        <span className="text-zinc-700 text-xs select-none">/</span>
+        <div className="h-3.5 w-px bg-[#383838]" />
+
+        <span className="text-[11px] font-medium text-[#1473E6] whitespace-nowrap hidden sm:inline">
+          {modeLabel}
+        </span>
+
+        <span className="text-[#4E4E4E] text-xs hidden sm:inline">/</span>
 
         <input
           type="text"
           value={projectTitle}
           onChange={(e) => onUpdateTitle(e.target.value)}
-          className="bg-transparent hover:bg-white/[0.04] focus:bg-white/[0.06] text-xs font-medium text-zinc-300 hover:text-white focus:text-white px-2 py-1 rounded-md border border-transparent focus:border-white/15 outline-none max-w-[160px] truncate transition-colors"
+          className="bg-transparent hover:bg-[#282828] focus:bg-[#161616] text-[12px] font-medium text-[#D6D6D6] hover:text-white focus:text-white px-2 py-0.5 rounded-[2px] border border-transparent focus:border-[#1473E6] outline-none max-w-[170px] truncate transition-colors"
           title="Project title"
         />
 
-        <div className="h-3.5 w-px bg-white/[0.08] mx-1 hidden sm:block" />
+        <div className="h-3.5 w-px bg-[#383838] mx-0.5 hidden sm:block" />
 
         <div className="hidden sm:flex items-center gap-0.5">
           <button
             onClick={onUndo}
             disabled={!canUndo}
-            className={`p-1.5 rounded-md text-zinc-400 transition-colors ${
-              canUndo ? 'hover:text-zinc-100 hover:bg-white/[0.06]' : 'opacity-25 cursor-not-allowed'
+            className={`p-1 rounded-[2px] text-[#B0B0B0] transition-colors ${
+              canUndo ? 'hover:text-white hover:bg-[#2E2E2E] cursor-pointer' : 'opacity-30 cursor-not-allowed'
             }`}
             title="Undo (Ctrl+Z)"
           >
@@ -116,8 +114,8 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
           <button
             onClick={onRedo}
             disabled={!canRedo}
-            className={`p-1.5 rounded-md text-zinc-400 transition-colors ${
-              canRedo ? 'hover:text-zinc-100 hover:bg-white/[0.06]' : 'opacity-25 cursor-not-allowed'
+            className={`p-1 rounded-[2px] text-[#B0B0B0] transition-colors ${
+              canRedo ? 'hover:text-white hover:bg-[#2E2E2E] cursor-pointer' : 'opacity-30 cursor-not-allowed'
             }`}
             title="Redo (Ctrl+Y)"
           >
@@ -126,18 +124,18 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
         </div>
       </div>
 
-      {/* Center: Aspect Ratio Switcher */}
-      <div className="hidden md:flex items-center bg-[#141417] rounded-md p-0.5 border border-white/[0.06]">
+      {/* Center: Compact Aspect Ratio Selector */}
+      <div className="hidden md:flex items-center bg-[#161616] rounded-[3px] p-[2px] border border-[#353535]">
         {ASPECT_RATIOS.map((ratio) => {
           const isActive = ratio.id === aspectRatio;
           return (
             <button
               key={ratio.id}
               onClick={() => onChangeAspectRatio(ratio.id)}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-[4px] whitespace-nowrap transition-colors ${
+              className={`px-2 py-[3px] text-[10.5px] font-mono rounded-[2px] whitespace-nowrap transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-white/[0.12] text-white'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#353535] text-white'
+                  : 'text-[#969696] hover:text-[#EBEBEB]'
               }`}
               title={ratio.label}
             >
@@ -147,19 +145,19 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
         })}
       </div>
 
-      {/* Right: Master Audio, Command Palette, Device Mode, Inspector & Export */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Right: Audio Level, Workspaces, Command Palette, Layout & Export */}
+      <div className="flex items-center gap-1.5 shrink-0">
         {activeApp !== 'photo' && (
-          <div className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-white/[0.04] transition-colors">
+          <div className="hidden lg:flex items-center gap-1.5 px-1.5 py-0.5">
             <button
               onClick={() => onChangeMasterVolume(masterVolume > 0 ? 0 : 0.5)}
-              className="text-zinc-400 hover:text-white transition-colors"
+              className="text-[#A8A8A8] hover:text-white transition-colors cursor-pointer"
               title={masterVolume > 0 ? 'Mute audio' : 'Unmute audio'}
             >
               {masterVolume > 0 ? (
                 <Volume2 className="w-3.5 h-3.5" />
               ) : (
-                <VolumeX className="w-3.5 h-3.5 text-zinc-600" />
+                <VolumeX className="w-3.5 h-3.5 text-[#6E6E6E]" />
               )}
             </button>
             <input
@@ -177,27 +175,27 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
 
         <button
           onClick={onOpenLauncher}
-          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#141417] hover:bg-[#1B1B1F] border border-white/[0.08] text-[11px] font-medium text-zinc-200 hover:text-white transition-colors whitespace-nowrap"
-          title="Open App Launcher & Downloads"
+          className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-[3px] bg-[#282828] hover:bg-[#333333] border border-[#3C3C3C] text-[11px] font-medium text-[#D6D6D6] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+          title="Workspaces & Downloads"
         >
-          <Layers className="w-3.5 h-3.5" />
-          <span>Launcher</span>
+          <Home className="w-3 h-3" />
+          <span>Home</span>
         </button>
 
         <button
           onClick={onOpenCommandPalette}
-          className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-md bg-[#141417] hover:bg-[#1B1B1F] border border-white/[0.06] text-[11px] text-zinc-400 hover:text-zinc-100 transition-colors"
+          className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-[3px] bg-[#282828] hover:bg-[#333333] border border-[#3C3C3C] text-[10.5px] text-[#A8A8A8] hover:text-white transition-colors cursor-pointer"
           title="Quick Commands (Ctrl+K)"
         >
           <Command className="w-3 h-3" />
-          <span className="font-mono text-[10px]">K</span>
+          <span className="font-mono">K</span>
         </button>
 
-        <div className="flex items-center bg-[#141417] rounded-md p-0.5 border border-white/[0.06]">
+        <div className="flex items-center bg-[#161616] rounded-[3px] p-[2px] border border-[#353535]">
           <button
             onClick={() => onChangeDeviceMode('pc')}
-            className={`p-1 rounded-[4px] transition-colors ${
-              deviceMode === 'pc' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+            className={`p-1 rounded-[2px] transition-colors cursor-pointer ${
+              deviceMode === 'pc' ? 'bg-[#353535] text-white' : 'text-[#8C8C8C] hover:text-[#EBEBEB]'
             }`}
             title="Desktop layout"
           >
@@ -205,8 +203,8 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
           </button>
           <button
             onClick={() => onChangeDeviceMode('mobile')}
-            className={`p-1 rounded-[4px] transition-colors ${
-              deviceMode === 'mobile' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+            className={`p-1 rounded-[2px] transition-colors cursor-pointer ${
+              deviceMode === 'mobile' ? 'bg-[#353535] text-white' : 'text-[#8C8C8C] hover:text-[#EBEBEB]'
             }`}
             title="Mobile layout"
           >
@@ -216,21 +214,21 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
 
         <button
           onClick={onToggleInspector}
-          className={`p-1.5 rounded-md border transition-colors ${
+          className={`p-1 rounded-[3px] border transition-colors cursor-pointer ${
             showInspector
-              ? 'bg-white/[0.1] border-white/[0.12] text-white'
-              : 'bg-[#141417] border-white/[0.06] text-zinc-400 hover:text-white'
+              ? 'bg-[#353535] border-[#4A4A4A] text-white'
+              : 'bg-[#282828] border-[#3C3C3C] text-[#9E9E9E] hover:text-white'
           }`}
-          title="Toggle Inspector"
+          title="Toggle Effect Controls"
         >
           <Sliders className="w-3.5 h-3.5" />
         </button>
 
         <button
           onClick={onOpenExport}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition-colors active:scale-[0.98] whitespace-nowrap shrink-0"
+          className="flex items-center gap-1.5 px-3 py-1 rounded-[3px] bg-[#1473E6] hover:bg-[#0D66D0] text-white font-medium text-[11.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5 stroke-[2.2]" />
+          <Download className="w-3.5 h-3.5" />
           <span>Export</span>
         </button>
       </div>

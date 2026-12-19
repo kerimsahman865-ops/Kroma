@@ -42,9 +42,9 @@ import {
   Scissors,
   Loader2,
   Undo2,
-  Sparkles,
   Paintbrush,
   Eye,
+  Menu,
 } from 'lucide-react';
 
 export type InspectorTab = 'color' | 'optics' | 'lut' | 'text' | 'shape' | 'backdrop' | 'audio' | 'animate' | 'transform';
@@ -154,12 +154,20 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
   if (!selectedClip) {
     return (
-      <aside className="w-80 bg-[#111113] border-l border-white/[0.06] flex flex-col items-center justify-center p-6 text-center select-none shrink-0">
-        <Sliders className="w-5 h-5 text-zinc-600 mb-2.5" />
-        <h4 className="text-xs font-semibold text-zinc-300 mb-1">No Active Layer</h4>
-        <p className="text-[11px] text-zinc-500 max-w-[200px] leading-relaxed">
-          Select any video, photo, shape, or text clip on the timeline to inspect and animate it.
-        </p>
+      <aside className="w-[312px] bg-[#232323] border border-[#353535] flex flex-col select-none shrink-0 overflow-hidden">
+        <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center shrink-0">
+          <div className="h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] bg-[#232323] text-[11.5px] font-medium text-[#EBEBEB]">
+            <span>Effect Controls</span>
+            <Menu className="w-3 h-3 text-[#7E7E7E]" />
+          </div>
+        </div>
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <Sliders className="w-5 h-5 text-[#6E6E6E] mb-2" />
+          <h4 className="text-[12px] font-medium text-[#CCCCCC] mb-1">No Clip Selected</h4>
+          <p className="text-[11px] text-[#8A8A8A] max-w-[210px] leading-relaxed">
+            Select a clip on the timeline or layer stack to inspect properties and effects.
+          </p>
+        </div>
       </aside>
     );
   }
@@ -206,21 +214,18 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
   };
 
   return (
-    <aside className="w-80 bg-[#111113] border-l border-white/[0.06] flex flex-col shrink-0 select-none overflow-hidden">
-      {/* Clip Title Header */}
-      <div className="h-10 px-3.5 border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
-        <input
-          type="text"
-          value={selectedClip.name}
-          onChange={(e) => onUpdateClipMeta(selectedClip.id, { name: e.target.value })}
-          className="text-xs font-semibold text-zinc-100 bg-transparent hover:bg-white/[0.04] focus:bg-white/[0.06] px-1.5 py-0.5 rounded outline-none truncate flex-1 border border-transparent focus:border-white/15"
-        />
-
-        <div className="flex items-center gap-1 shrink-0">
+    <aside className="w-[312px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden">
+      {/* Docked Premiere Pro Effect Controls Tab Bar */}
+      <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
+        <div className="h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] bg-[#232323] text-[11.5px] font-medium text-[#EBEBEB]">
+          <span>Effect Controls</span>
+          <Menu className="w-3 h-3 text-[#7E7E7E]" />
+        </div>
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             onClick={() => setShowScope((s) => !s)}
-            className={`p-1.5 rounded-md transition-colors ${
-              showScope ? 'bg-white/[0.1] text-white' : 'text-zinc-500 hover:text-zinc-200'
+            className={`p-1 rounded-[2px] transition-colors cursor-pointer ${
+              showScope ? 'bg-[#1473E6]/25 text-[#66ADFF]' : 'text-[#8E8E8E] hover:text-white'
             }`}
             title="RGB Parade scope"
           >
@@ -229,8 +234,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
           <button
             onClick={() => onUpdateClipMeta(selectedClip.id, { muted: !selectedClip.muted })}
-            className={`p-1.5 rounded-md transition-colors ${
-              selectedClip.muted ? 'text-red-400 bg-red-400/10' : 'text-zinc-500 hover:text-zinc-200'
+            className={`p-1 rounded-[2px] transition-colors cursor-pointer ${
+              selectedClip.muted ? 'text-[#F05A5A] bg-[#8F3535]/30' : 'text-[#8E8E8E] hover:text-white'
             }`}
             title={selectedClip.muted ? 'Unmute clip' : 'Mute clip'}
           >
@@ -239,10 +244,21 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         </div>
       </div>
 
+      {/* Active Clip Name Row */}
+      <div className="h-[30px] px-2.5 bg-[#1F1F1F] border-b border-[#323232] flex items-center gap-2 shrink-0">
+        <span className="text-[10px] font-mono uppercase text-[#8A8A8A] shrink-0">Clip</span>
+        <input
+          type="text"
+          value={selectedClip.name}
+          onChange={(e) => onUpdateClipMeta(selectedClip.id, { name: e.target.value })}
+          className="text-[11.5px] font-medium text-[#EBEBEB] bg-transparent hover:bg-[#2A2A2A] focus:bg-[#161616] px-1.5 py-0.5 rounded-[2px] outline-none truncate flex-1 border border-transparent focus:border-[#1473E6]"
+        />
+      </div>
+
       {/* Collapsible RGB Scope Monitor */}
       {showScope && (
-        <div className="p-2.5 bg-[#09090B] border-b border-white/[0.06] shrink-0">
-          <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 mb-1">
+        <div className="p-2.5 bg-[#181818] border-b border-[#353535] shrink-0">
+          <div className="flex items-center justify-between text-[10px] font-mono text-[#8A8A8A] mb-1">
             <span>RGB PARADE</span>
             <span>REC.709</span>
           </div>
@@ -250,35 +266,35 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
             ref={scopeCanvasRef}
             width={280}
             height={110}
-            className="w-full h-24 rounded border border-white/[0.06] bg-black"
+            className="w-full h-24 rounded border border-[#353535] bg-black"
           />
         </div>
       )}
 
       {/* Segmented Navigation */}
-      <div className="px-3 py-2 border-b border-white/[0.06] shrink-0">
+      <div className="px-3 py-2 border-b border-[#353535] shrink-0">
         {isTextClip && (
-          <div className="grid grid-cols-3 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[11px] font-medium">
+          <div className="grid grid-cols-3 p-0.5 bg-[#1C1C1C] rounded-[2px] border border-[#353535] text-[11px] font-medium">
             <button
               onClick={() => setActiveTab('text')}
-              className={`py-1 rounded-[4px] transition-colors ${
-                activeTab === 'text' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              className={`py-1 rounded-[2px] transition-colors ${
+                activeTab === 'text' ? 'bg-[#1473E6] text-white' : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
               }`}
             >
               Style
             </button>
             <button
               onClick={() => setActiveTab('animate')}
-              className={`py-1 rounded-[4px] transition-colors ${
-                activeTab === 'animate' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              className={`py-1 rounded-[2px] transition-colors ${
+                activeTab === 'animate' ? 'bg-[#1473E6] text-white' : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
               }`}
             >
               Animate
             </button>
             <button
               onClick={() => setActiveTab('transform')}
-              className={`py-1 rounded-[4px] transition-colors ${
-                activeTab === 'transform' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              className={`py-1 rounded-[2px] transition-colors ${
+                activeTab === 'transform' ? 'bg-[#1473E6] text-white' : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
               }`}
             >
               Transform
@@ -287,29 +303,29 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         )}
 
         {(isShapeClip || isBackdropClip) && (
-          <div className="grid grid-cols-3 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[11px] font-medium">
+          <div className="grid grid-cols-3 p-0.5 bg-[#1C1C1C] rounded-[2px] border border-[#353535] text-[11px] font-medium">
             <button
               onClick={() => setActiveTab(isShapeClip ? 'shape' : 'backdrop')}
-              className={`py-1 rounded-[4px] transition-colors ${
+              className={`py-1 rounded-[2px] transition-colors ${
                 activeTab === 'shape' || activeTab === 'backdrop'
-                  ? 'bg-white/[0.12] text-white'
-                  : 'text-zinc-500 hover:text-zinc-200'
+                  ? 'bg-[#1473E6] text-white'
+                  : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
               }`}
             >
               {isShapeClip ? 'Shape' : 'Backdrop'}
             </button>
             <button
               onClick={() => setActiveTab('animate')}
-              className={`py-1 rounded-[4px] transition-colors ${
-                activeTab === 'animate' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              className={`py-1 rounded-[2px] transition-colors ${
+                activeTab === 'animate' ? 'bg-[#1473E6] text-white' : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
               }`}
             >
               Animate
             </button>
             <button
               onClick={() => setActiveTab('transform')}
-              className={`py-1 rounded-[4px] transition-colors ${
-                activeTab === 'transform' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+              className={`py-1 rounded-[2px] transition-colors ${
+                activeTab === 'transform' ? 'bg-[#1473E6] text-white' : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
               }`}
             >
               Transform
@@ -318,15 +334,15 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         )}
 
         {isAudioClip && (
-          <div className="grid grid-cols-1 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[11px] font-medium">
-            <div className="py-1 rounded-[4px] bg-white/[0.12] text-white text-center">
+          <div className="grid grid-cols-1 p-0.5 bg-[#1C1C1C] rounded-[2px] border border-[#353535] text-[11px] font-medium">
+            <div className="py-1 rounded-[2px] bg-[#1473E6] text-white text-center">
               Audio Track Mix
             </div>
           </div>
         )}
 
         {isMediaClip && (
-          <div className="grid grid-cols-5 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[10.5px] font-medium">
+          <div className="grid grid-cols-5 p-0.5 bg-[#1C1C1C] rounded-[2px] border border-[#353535] text-[10.5px] font-medium">
             {[
               { id: 'color', label: 'Color' },
               { id: 'optics', label: 'Optics' },
@@ -337,8 +353,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as InspectorTab)}
-                className={`py-1 rounded-[4px] transition-colors ${
-                  activeTab === tab.id ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+                className={`py-1 rounded-[2px] transition-colors ${
+                  activeTab === tab.id ? 'bg-[#1473E6] text-white' : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
                 }`}
               >
                 {tab.label}
@@ -355,17 +371,17 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-semibold text-zinc-200 block">
+                <span className="text-[11px] font-semibold text-[#DCDCDC] block">
                   Custom Keyframe Studio
                 </span>
-                <span className="text-[10px] text-zinc-500 font-mono tabular-nums">
+                <span className="text-[10px] text-[#8A8A8A] font-mono tabular-nums">
                   Playhead: {clipLocalTime.toFixed(2)}s / {selectedClip.duration.toFixed(1)}s
                 </span>
               </div>
 
               <button
                 onClick={() => onAddKeyframeAtPlayhead(selectedClip.id)}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-[11px] transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#1473E6] hover:bg-[#0D66D0] text-white font-semibold text-[11px] transition-colors"
               >
                 <Plus className="w-3 h-3" />
                 <span>Keyframe</span>
@@ -374,29 +390,29 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
             {/* Quick Custom Animation Generators */}
             <div className="space-y-1.5">
-              <span className="text-[10px] font-medium text-zinc-500 block">Quick Motion Templates</span>
+              <span className="text-[10px] font-medium text-[#8A8A8A] block">Quick Motion Templates</span>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'slide')}
-                  className="px-2 py-1.5 rounded bg-[#161619] hover:bg-[#1E1E22] border border-white/[0.06] text-[11px] text-zinc-200 text-left"
+                  className="px-2 py-1.5 rounded bg-[#1D1D1D] hover:bg-[#2A2A2A] border border-[#353535] text-[11px] text-[#DCDCDC] text-left"
                 >
                   2-Point Slide
                 </button>
                 <button
                   onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'zoom')}
-                  className="px-2 py-1.5 rounded bg-[#161619] hover:bg-[#1E1E22] border border-white/[0.06] text-[11px] text-zinc-200 text-left"
+                  className="px-2 py-1.5 rounded bg-[#1D1D1D] hover:bg-[#2A2A2A] border border-[#353535] text-[11px] text-[#DCDCDC] text-left"
                 >
                   Zoom & Fade
                 </button>
                 <button
                   onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'spin')}
-                  className="px-2 py-1.5 rounded bg-[#161619] hover:bg-[#1E1E22] border border-white/[0.06] text-[11px] text-zinc-200 text-left"
+                  className="px-2 py-1.5 rounded bg-[#1D1D1D] hover:bg-[#2A2A2A] border border-[#353535] text-[11px] text-[#DCDCDC] text-left"
                 >
                   360° Spin In
                 </button>
                 <button
                   onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'float')}
-                  className="px-2 py-1.5 rounded bg-[#161619] hover:bg-[#1E1E22] border border-white/[0.06] text-[11px] text-zinc-200 text-left"
+                  className="px-2 py-1.5 rounded bg-[#1D1D1D] hover:bg-[#2A2A2A] border border-[#353535] text-[11px] text-[#DCDCDC] text-left"
                 >
                   Hover Loop
                 </button>
@@ -404,15 +420,15 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
             </div>
 
             {/* Easing & Loop Controls */}
-            <div className="grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-3">
+            <div className="grid grid-cols-2 gap-2 border-t border-[#353535] pt-3">
               <div>
-                <span className="text-[10px] text-zinc-400 block mb-1">Easing Curve</span>
+                <span className="text-[10px] text-[#9E9E9E] block mb-1">Easing Curve</span>
                 <select
                   value={selectedClip.easing || 'ease-in-out'}
                   onChange={(e) =>
                     onUpdateClipMeta(selectedClip.id, { easing: e.target.value as EasingType })
                   }
-                  className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2 py-1.5 text-[11px] text-zinc-200 outline-none cursor-pointer"
+                  className="w-full bg-[#1C1C1C] border border-[#3A3A3A] rounded-[2px] px-2 py-1.5 text-[11px] text-[#DCDCDC] outline-none cursor-pointer"
                 >
                   <option value="linear">Linear</option>
                   <option value="ease-in">Ease In</option>
@@ -428,10 +444,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   onClick={() =>
                     onUpdateClipMeta(selectedClip.id, { animationLoop: !selectedClip.animationLoop })
                   }
-                  className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md border text-[11px] font-medium transition-colors ${
+                  className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[2px] border text-[11px] font-medium transition-colors ${
                     selectedClip.animationLoop
-                      ? 'bg-white/[0.12] border-white/25 text-white'
-                      : 'bg-[#0B0B0D] border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-[#1473E6] border-[#1473E6] text-white'
+                      : 'bg-[#1C1C1C] border-[#3A3A3A] text-[#9E9E9E] hover:text-[#DCDCDC]'
                   }`}
                 >
                   <Repeat className="w-3.5 h-3.5" />
@@ -442,22 +458,22 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
             {/* Keyframe Timeline List */}
             {keyframes.length === 0 ? (
-              <div className="p-4 rounded-lg border border-dashed border-white/[0.1] bg-[#0B0B0D] text-center space-y-1.5">
-                <Diamond className="w-4 h-4 text-zinc-500 mx-auto" />
-                <p className="text-xs font-medium text-zinc-300">No keyframes yet</p>
-                <p className="text-[10.5px] text-zinc-500 leading-relaxed">
-                  Move the timeline playhead and click <strong className="text-zinc-300">+ Keyframe</strong> or pick a Quick Motion Template above to build your own animation.
+              <div className="p-4 rounded-[3px] border border-dashed border-[#424242] bg-[#1C1C1C] text-center space-y-1.5">
+                <Diamond className="w-4 h-4 text-[#8A8A8A] mx-auto" />
+                <p className="text-xs font-medium text-[#C6C6C6]">No keyframes yet</p>
+                <p className="text-[10.5px] text-[#8A8A8A] leading-relaxed">
+                  Move the timeline playhead and click <strong className="text-[#C6C6C6]">+ Keyframe</strong> or pick a Quick Motion Template above to build your own animation.
                 </p>
               </div>
             ) : (
-              <div className="space-y-3 border-t border-white/[0.06] pt-3">
+              <div className="space-y-3 border-t border-[#353535] pt-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-zinc-300">
+                  <span className="text-[11px] font-semibold text-[#C6C6C6]">
                     Keyframes ({keyframes.length})
                   </span>
                   <button
                     onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'clear')}
-                    className="text-[10.5px] text-zinc-500 hover:text-red-400 transition-colors"
+                    className="text-[10.5px] text-[#8A8A8A] hover:text-red-400 transition-colors"
                   >
                     Clear All
                   </button>
@@ -475,8 +491,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                         }}
                         className={`flex items-center gap-1.5 px-2 py-1 rounded text-[10.5px] font-mono border transition-colors ${
                           isSelected
-                            ? 'bg-cyan-400/15 border-cyan-300/60 text-cyan-200'
-                            : 'bg-[#161619] border-white/[0.08] text-zinc-400 hover:text-white'
+                            ? 'bg-[#1473E6]/25 border-[#1473E6] text-white'
+                            : 'bg-[#1D1D1D] border-[#3A3A3A] text-[#9E9E9E] hover:text-white'
                         }`}
                       >
                         <span className="w-1.5 h-1.5 bg-current rotate-45 inline-block" />
@@ -487,14 +503,14 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 </div>
 
                 {activeKeyframe && (
-                  <div className="p-3 rounded-lg bg-[#0B0B0D] border border-white/[0.08] space-y-2.5">
-                    <div className="flex items-center justify-between pb-1.5 border-b border-white/[0.06]">
-                      <span className="text-[11px] font-semibold text-cyan-200 font-mono">
+                  <div className="p-3 rounded-[3px] bg-[#1C1C1C] border border-[#3A3A3A] space-y-2.5">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-[#353535]">
+                      <span className="text-[11px] font-semibold text-[#66ADFF] font-mono">
                         Keyframe @ {activeKeyframe.time.toFixed(2)}s
                       </span>
                       <button
                         onClick={() => onDeleteKeyframe(selectedClip.id, activeKeyframe.id)}
-                        className="p-1 text-zinc-500 hover:text-red-400 transition-colors"
+                        className="p-1 text-[#8A8A8A] hover:text-red-400 transition-colors"
                         title="Delete keyframe"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -514,8 +530,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                       return (
                         <div key={prop.key} className="space-y-1">
                           <div className="flex justify-between text-[10.5px]">
-                            <span className="text-zinc-400">{prop.label}</span>
-                            <span className="font-mono text-zinc-200 tabular-nums">
+                            <span className="text-[#9E9E9E]">{prop.label}</span>
+                            <span className="font-mono text-[#378EF0] tabular-nums">
                               {prop.step < 1 ? val.toFixed(2) : Math.round(val)}
                               {prop.unit}
                             </span>
@@ -544,8 +560,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 )}
 
                 {/* Save Custom Animation Preset */}
-                <div className="border-t border-white/[0.06] pt-3 space-y-2">
-                  <span className="text-[10.5px] font-medium text-zinc-400 block">
+                <div className="border-t border-[#353535] pt-3 space-y-2">
+                  <span className="text-[10.5px] font-medium text-[#9E9E9E] block">
                     Save to Sidebar Library
                   </span>
                   <div className="flex gap-1.5">
@@ -554,11 +570,11 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                       value={presetName}
                       onChange={(e) => setPresetName(e.target.value)}
                       placeholder="Preset name..."
-                      className="flex-1 bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2 py-1 text-xs text-white placeholder-zinc-500 outline-none"
+                      className="flex-1 bg-[#1C1C1C] border border-[#3A3A3A] rounded-[2px] px-2 py-1 text-xs text-white placeholder-[#7A7A7A] outline-none"
                     />
                     <button
                       onClick={handleSavePreset}
-                      className="px-2.5 py-1 rounded-md bg-white/[0.12] hover:bg-white/[0.2] text-white text-xs font-medium flex items-center gap-1 transition-colors"
+                      className="px-2.5 py-1 rounded-[2px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-xs font-medium flex items-center gap-1 transition-colors"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>Save</span>
@@ -578,11 +594,11 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         {/* SHAPE EDITOR */}
         {isShapeClip && sc && activeTab === 'shape' && (
           <div className="space-y-4">
-            <span className="text-[11px] font-semibold text-zinc-300 block">Shape Properties</span>
+            <span className="text-[11px] font-semibold text-[#C6C6C6] block">Shape Properties</span>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                   <span>Width</span>
                   <span className="font-mono">{sc.width}px</span>
                 </div>
@@ -597,7 +613,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 />
               </div>
               <div>
-                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                   <span>Height</span>
                   <span className="font-mono">{sc.height}px</span>
                 </div>
@@ -615,27 +631,27 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <span className="text-[10px] text-zinc-500 block mb-1">Fill Color</span>
+                <span className="text-[10px] text-[#8A8A8A] block mb-1">Fill Color</span>
                 <input
                   type="color"
                   value={sc.fillColor}
                   onChange={(e) => onUpdateShapeConfig(selectedClip.id, { fillColor: e.target.value })}
-                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
                 />
               </div>
               <div>
-                <span className="text-[10px] text-zinc-500 block mb-1">Stroke Color</span>
+                <span className="text-[10px] text-[#8A8A8A] block mb-1">Stroke Color</span>
                 <input
                   type="color"
                   value={sc.strokeColor}
                   onChange={(e) => onUpdateShapeConfig(selectedClip.id, { strokeColor: e.target.value })}
-                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
                 />
               </div>
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+              <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
                 <span>Fill Opacity</span>
                 <span className="font-mono">{Math.round(sc.fillOpacity * 100)}%</span>
               </div>
@@ -651,7 +667,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+              <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
                 <span>Stroke Width</span>
                 <span className="font-mono">{sc.strokeWidth}px</span>
               </div>
@@ -666,7 +682,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+              <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
                 <span>Corner Radius</span>
                 <span className="font-mono">{sc.cornerRadius}px</span>
               </div>
@@ -685,30 +701,30 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         {/* BACKDROP EDITOR */}
         {isBackdropClip && bc && activeTab === 'backdrop' && (
           <div className="space-y-4">
-            <span className="text-[11px] font-semibold text-zinc-300 block">Gradient Backdrop</span>
+            <span className="text-[11px] font-semibold text-[#C6C6C6] block">Gradient Backdrop</span>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <span className="text-[10px] text-zinc-500 block mb-1">Color 1</span>
+                <span className="text-[10px] text-[#8A8A8A] block mb-1">Color 1</span>
                 <input
                   type="color"
                   value={bc.color1}
                   onChange={(e) => onUpdateBackdropConfig(selectedClip.id, { color1: e.target.value })}
-                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
                 />
               </div>
               <div>
-                <span className="text-[10px] text-zinc-500 block mb-1">Color 2</span>
+                <span className="text-[10px] text-[#8A8A8A] block mb-1">Color 2</span>
                 <input
                   type="color"
                   value={bc.color2}
                   onChange={(e) => onUpdateBackdropConfig(selectedClip.id, { color2: e.target.value })}
-                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
                 />
               </div>
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+              <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
                 <span>Angle</span>
                 <span className="font-mono">{bc.angle}°</span>
               </div>
@@ -724,10 +740,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
             <button
               onClick={() => onUpdateBackdropConfig(selectedClip.id, { radial: !bc.radial })}
-              className={`w-full py-1.5 rounded-md border text-xs font-medium transition-colors ${
+              className={`w-full py-1.5 rounded-[2px] border text-xs font-medium transition-colors ${
                 bc.radial
-                  ? 'bg-white/[0.12] border-white/25 text-white'
-                  : 'bg-[#0B0B0D] border-white/[0.08] text-zinc-400'
+                  ? 'bg-[#1473E6] border-[#1473E6] text-white'
+                  : 'bg-[#1C1C1C] border-[#3A3A3A] text-[#9E9E9E]'
               }`}
             >
               {bc.radial ? 'Radial Gradient (Active)' : 'Switch to Radial Gradient'}
@@ -739,13 +755,13 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         {isAudioClip && activeTab === 'audio' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-zinc-300">Sound Level</span>
+              <span className="text-[11px] font-semibold text-[#C6C6C6]">Sound Level</span>
               <button
                 onClick={() => onUpdateClipMeta(selectedClip.id, { muted: !selectedClip.muted })}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-[11px] font-medium transition-colors ${
                   selectedClip.muted
                     ? 'bg-red-500/15 border-red-500/30 text-red-400'
-                    : 'bg-[#161619] border-white/[0.08] text-zinc-200 hover:text-white'
+                    : 'bg-[#1D1D1D] border-[#3A3A3A] text-[#DCDCDC] hover:text-white'
                 }`}
               >
                 {selectedClip.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
@@ -754,9 +770,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+              <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1.5">
                 <span>Clip Volume</span>
-                <span className="font-mono text-zinc-200 tabular-nums">
+                <span className="font-mono text-[#378EF0] tabular-nums">
                   {Math.round((selectedClip.muted ? 0 : (selectedClip.volume ?? 1)) * 100)}%
                 </span>
               </div>
@@ -777,9 +793,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-3">
+            <div className="grid grid-cols-2 gap-2.5 border-t border-[#353535] pt-3">
               <div>
-                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                   <span>Fade In</span>
                   <span className="font-mono">{(tf.fadeIn || 0).toFixed(1)}s</span>
                 </div>
@@ -794,7 +810,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 />
               </div>
               <div>
-                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                   <span>Fade Out</span>
                   <span className="font-mono">{(tf.fadeOut || 0).toFixed(1)}s</span>
                 </div>
@@ -810,20 +826,20 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
             </div>
 
-            <div className="border-t border-white/[0.06] pt-3 space-y-1.5 text-[11px] text-zinc-400">
+            <div className="border-t border-[#353535] pt-3 space-y-1.5 text-[11px] text-[#9E9E9E]">
               <div className="flex justify-between">
                 <span>Source</span>
-                <span className="font-mono text-zinc-200">
+                <span className="font-mono text-[#DCDCDC]">
                   {selectedClip.mediaUrl ? 'Imported Media Audio' : 'Built-in Soundscape'}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span>Duration</span>
-                <span className="font-mono text-zinc-200">{selectedClip.duration.toFixed(1)}s</span>
+                <span className="font-mono text-[#DCDCDC]">{selectedClip.duration.toFixed(1)}s</span>
               </div>
               <div className="flex justify-between">
                 <span>Start Time</span>
-                <span className="font-mono text-zinc-200">{selectedClip.start.toFixed(1)}s</span>
+                <span className="font-mono text-[#DCDCDC]">{selectedClip.start.toFixed(1)}s</span>
               </div>
             </div>
           </div>
@@ -843,10 +859,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               const isAiMode = bgSettings.mode === 'ai';
 
               return (
-                <div className="rounded-lg border border-white/[0.08] bg-[#0B0B0D] p-3 space-y-2.5">
+                <div className="rounded-[3px] border border-[#3A3A3A] bg-[#1C1C1C] p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="text-[11px] font-semibold text-[#EBEBEB] flex items-center gap-1.5">
+                      <Scissors className="w-3.5 h-3.5 text-[#378EF0]" />
                       <span>Background Removal</span>
                     </span>
                     {isRemoved && (
@@ -854,7 +870,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                         type="button"
                         onClick={() => onRestoreBackground(selectedClip.id)}
                         disabled={isRemoving}
-                        className="text-[10.5px] text-zinc-400 hover:text-white flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                        className="text-[10.5px] text-[#9E9E9E] hover:text-white flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Undo2 className="w-3 h-3" />
                         <span>Restore</span>
@@ -863,7 +879,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   </div>
 
                   {/* Mode Switcher */}
-                  <div className="grid grid-cols-3 p-0.5 bg-[#141418] rounded-md border border-white/[0.06] text-[10px] font-medium">
+                  <div className="grid grid-cols-3 p-0.5 bg-[#181818] rounded-[2px] border border-[#353535] text-[10px] font-medium">
                     <button
                       type="button"
                       disabled={isRemoving}
@@ -875,10 +891,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           onRemoveBackground(selectedClip.id, { mode: 'ai' }, true);
                         }
                       }}
-                      className={`py-1 rounded-[4px] transition-colors cursor-pointer disabled:opacity-50 ${
+                      className={`py-1 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50 ${
                         isAiMode
-                          ? 'bg-white/[0.15] text-white'
-                          : 'text-zinc-500 hover:text-zinc-200'
+                          ? 'bg-[#1473E6] text-white'
+                          : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
                       }`}
                     >
                       AI Cutout
@@ -894,10 +910,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           onRemoveBackground(selectedClip.id, { mode: 'auto' });
                         }
                       }}
-                      className={`py-1 rounded-[4px] transition-colors cursor-pointer disabled:opacity-50 ${
+                      className={`py-1 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50 ${
                         bgSettings.mode === 'auto'
-                          ? 'bg-white/[0.15] text-white'
-                          : 'text-zinc-500 hover:text-zinc-200'
+                          ? 'bg-[#1473E6] text-white'
+                          : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
                       }`}
                     >
                       Edges
@@ -913,10 +929,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           onRemoveBackground(selectedClip.id, { mode: 'color' });
                         }
                       }}
-                      className={`py-1 rounded-[4px] transition-colors cursor-pointer disabled:opacity-50 ${
+                      className={`py-1 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50 ${
                         bgSettings.mode === 'color'
-                          ? 'bg-white/[0.15] text-white'
-                          : 'text-zinc-500 hover:text-zinc-200'
+                          ? 'bg-[#1473E6] text-white'
+                          : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
                       }`}
                     >
                       Color Key
@@ -926,8 +942,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   {/* AI Quality selector */}
                   {isAiMode && (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] text-zinc-400">AI Quality</span>
-                      <div className="flex bg-[#141418] rounded border border-white/[0.06] p-0.5 text-[10px]">
+                      <span className="text-[10.5px] text-[#9E9E9E]">AI Quality</span>
+                      <div className="flex bg-[#181818] rounded border border-[#353535] p-0.5 text-[10px]">
                         {(
                           [
                             { id: 'fast', label: 'Fast' },
@@ -946,8 +962,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                             }
                             className={`px-2 py-0.5 rounded-[3px] cursor-pointer transition-colors ${
                               (bgSettings.aiQuality || 'hd') === q.id
-                                ? 'bg-white/[0.15] text-white'
-                                : 'text-zinc-500 hover:text-zinc-200'
+                                ? 'bg-[#1473E6] text-white'
+                                : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
                             }`}
                           >
                             {q.label}
@@ -960,9 +976,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   {/* Color Picker for Color Key mode */}
                   {bgSettings.mode === 'color' && (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] text-zinc-400">Target Color</span>
+                      <span className="text-[10.5px] text-[#9E9E9E]">Target Color</span>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-zinc-300 uppercase">
+                        <span className="font-mono text-[10px] text-[#C6C6C6] uppercase">
                           {bgSettings.targetColor}
                         </span>
                         <input
@@ -980,7 +996,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                               });
                             }
                           }}
-                          className="w-6 h-6 bg-transparent cursor-pointer rounded border border-white/[0.12]"
+                          className="w-6 h-6 bg-transparent cursor-pointer rounded border border-[#454545]"
                         />
                       </div>
                     </div>
@@ -990,17 +1006,17 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   {isRemoving && bgProgress ? (
                     <div className="space-y-1.5 py-1">
                       <div className="flex items-center justify-between text-[10.5px]">
-                        <span className="text-zinc-200 flex items-center gap-1.5">
-                          <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                        <span className="text-[#DCDCDC] flex items-center gap-1.5">
+                          <Loader2 className="w-3 h-3 animate-spin text-[#378EF0]" />
                           <span className="truncate">{bgProgress.label}</span>
                         </span>
-                        <span className="font-mono text-amber-400 tabular-nums">
+                        <span className="font-mono text-[#378EF0] tabular-nums">
                           {bgProgress.percent}%
                         </span>
                       </div>
-                      <div className="w-full h-1.5 bg-white/[0.08] rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-[#2E2E2E] rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-amber-400 transition-all duration-150"
+                          className="h-full bg-[#1473E6] transition-all duration-150"
                           style={{ width: `${Math.max(4, bgProgress.percent)}%` }}
                         />
                       </div>
@@ -1010,10 +1026,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                       type="button"
                       onClick={() => onRemoveBackground(selectedClip.id, bgSettings, isRemoved)}
                       disabled={isRemoving}
-                      className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-md font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60 ${
+                      className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-[2px] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60 ${
                         isRemoved
-                          ? 'bg-white/[0.1] hover:bg-white/[0.16] text-white'
-                          : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                          ? 'bg-[#323232] hover:bg-[#3A3A3A] text-white'
+                          : 'bg-[#1473E6] hover:bg-[#0D66D0] text-white'
                       }`}
                     >
                       {isRemoving ? (
@@ -1023,7 +1039,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                         </>
                       ) : isAiMode ? (
                         <>
-                          <Sparkles className="w-3.5 h-3.5" />
+                          <Scissors className="w-3.5 h-3.5" />
                           <span>{isRemoved ? 'Re-run AI Cutout' : 'Remove Background'}</span>
                         </>
                       ) : (
@@ -1036,14 +1052,14 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   )}
 
                   {!isRemoved && isAiMode && !isRemoving && (
-                    <p className="text-[9.5px] text-zinc-500 leading-snug">
+                    <p className="text-[9.5px] text-[#8A8A8A] leading-snug">
                       Uses on-device AI to cut out people, objects, hair &amp; complex scenes. First run downloads the model once.
                     </p>
                   )}
 
                   {/* Edge Refinement controls after background is removed */}
                   {isRemoved && (
-                    <div className="space-y-2.5 pt-1.5 border-t border-white/[0.06]">
+                    <div className="space-y-2.5 pt-1.5 border-t border-[#353535]">
                       {/* Touch Up Brush & Hold-to-Compare */}
                       <div className="grid grid-cols-2 gap-1.5">
                         {onOpenTouchUp && (
@@ -1051,7 +1067,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                             type="button"
                             onClick={() => onOpenTouchUp(selectedClip.id)}
                             disabled={isRemoving}
-                            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-md bg-amber-400/90 hover:bg-amber-300 text-zinc-950 font-semibold text-[10.5px] cursor-pointer disabled:opacity-50"
+                            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-[2px] bg-[#1473E6] hover:bg-[#0D66D0] text-white font-semibold text-[10.5px] cursor-pointer disabled:opacity-50"
                             title="Manually erase or restore areas with a brush"
                           >
                             <Paintbrush className="w-3 h-3" />
@@ -1067,7 +1083,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                             onTouchStart={() => onCompareOriginal(selectedClip.id)}
                             onTouchEnd={() => onCompareOriginal(null)}
                             disabled={isRemoving}
-                            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-md bg-[#16161B] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 font-medium text-[10.5px] cursor-pointer disabled:opacity-50"
+                            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-[2px] bg-[#1D1D1D] hover:bg-[#343434] border border-[#3A3A3A] text-[#DCDCDC] font-medium text-[10.5px] cursor-pointer disabled:opacity-50"
                             title="Hold to compare with original photo"
                           >
                             <Eye className="w-3 h-3" />
@@ -1080,8 +1096,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                         <>
                           <div className="space-y-1">
                             <div className="flex justify-between text-[10.5px]">
-                              <span className="text-zinc-400">Tolerance</span>
-                              <span className="font-mono text-zinc-200 tabular-nums">
+                              <span className="text-[#9E9E9E]">Tolerance</span>
+                              <span className="font-mono text-[#378EF0] tabular-nums">
                                 {bgSettings.tolerance}
                               </span>
                             </div>
@@ -1113,7 +1129,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           </div>
 
                           <label className="flex items-center justify-between pt-0.5 cursor-pointer">
-                            <span className="text-[10.5px] text-zinc-400">Remove Inner Gaps</span>
+                            <span className="text-[10.5px] text-[#9E9E9E]">Remove Inner Gaps</span>
                             <input
                               type="checkbox"
                               checked={bgSettings.globalMatch}
@@ -1122,7 +1138,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                                   globalMatch: e.target.checked,
                                 })
                               }
-                              className="accent-amber-400 w-3.5 h-3.5 cursor-pointer"
+                              className="accent-[#1473E6] w-3.5 h-3.5 cursor-pointer"
                             />
                           </label>
                         </>
@@ -1131,8 +1147,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                       {isAiMode && (
                         <div className="space-y-1">
                           <div className="flex justify-between text-[10.5px]">
-                            <span className="text-zinc-400">Edge Shift</span>
-                            <span className="font-mono text-zinc-200 tabular-nums">
+                            <span className="text-[#9E9E9E]">Edge Shift</span>
+                            <span className="font-mono text-[#378EF0] tabular-nums">
                               {(bgSettings.edgeShift || 0) > 0
                                 ? `+${bgSettings.edgeShift}`
                                 : bgSettings.edgeShift || 0}
@@ -1155,8 +1171,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
                       <div className="space-y-1">
                         <div className="flex justify-between text-[10.5px]">
-                          <span className="text-zinc-400">Edge Softness</span>
-                          <span className="font-mono text-zinc-200 tabular-nums">
+                          <span className="text-[#9E9E9E]">Edge Softness</span>
+                          <span className="font-mono text-[#378EF0] tabular-nums">
                             {bgSettings.feather}
                           </span>
                         </div>
@@ -1189,8 +1205,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
                       <div className="space-y-1">
                         <div className="flex justify-between text-[10.5px]">
-                          <span className="text-zinc-400">Halo Cleanup</span>
-                          <span className="font-mono text-zinc-200 tabular-nums">
+                          <span className="text-[#9E9E9E]">Halo Cleanup</span>
+                          <span className="font-mono text-[#378EF0] tabular-nums">
                             {bgSettings.edgeCleanup}
                           </span>
                         </div>
@@ -1218,7 +1234,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
             })()}
 
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-zinc-300">Light & White Balance</span>
+              <span className="text-[11px] font-semibold text-[#C6C6C6]">Light & White Balance</span>
               <button
                 onClick={() =>
                   onUpdateColorGrade(selectedClip.id, {
@@ -1235,7 +1251,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                     blur: 0,
                   })
                 }
-                className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1 transition-colors"
+                className="text-[11px] text-[#9E9E9E] hover:text-white flex items-center gap-1 transition-colors"
               >
                 <RotateCcw className="w-3 h-3" />
                 Reset
@@ -1258,12 +1274,12 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                     <div className="flex justify-between text-[11px]">
                       <span
                         onDoubleClick={() => resetCgParam(slider.key as keyof ColorGrading, 0)}
-                        className="text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                        className="text-[#9E9E9E] hover:text-[#DCDCDC] cursor-pointer"
                         title="Double-click to reset"
                       >
                         {slider.label}
                       </span>
-                      <span className="font-mono text-zinc-200 tabular-nums">
+                      <span className="font-mono text-[#378EF0] tabular-nums">
                         {val > 0 ? `+${val}` : val}
                         {slider.unit}
                       </span>
@@ -1283,8 +1299,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               })}
             </div>
 
-            <div className="border-t border-white/[0.06] pt-4 space-y-3">
-              <span className="text-[11px] font-semibold text-zinc-300 block">Creative Filters</span>
+            <div className="border-t border-[#353535] pt-4 space-y-3">
+              <span className="text-[11px] font-semibold text-[#C6C6C6] block">Creative Filters</span>
               {[
                 { key: 'hueRotate', label: 'Hue Rotate', min: -180, max: 180, unit: '°' },
                 { key: 'sepia', label: 'Sepia Tone', min: 0, max: 100, unit: '%' },
@@ -1297,11 +1313,11 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                     <div className="flex justify-between text-[11px]">
                       <span
                         onDoubleClick={() => resetCgParam(slider.key as keyof ColorGrading, 0)}
-                        className="text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                        className="text-[#9E9E9E] hover:text-[#DCDCDC] cursor-pointer"
                       >
                         {slider.label}
                       </span>
-                      <span className="font-mono text-zinc-200 tabular-nums">
+                      <span className="font-mono text-[#378EF0] tabular-nums">
                         {val}
                         {slider.unit}
                       </span>
@@ -1326,7 +1342,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         {/* OPTICS */}
         {activeTab === 'optics' && isMediaClip && (
           <div className="space-y-4">
-            <span className="text-[11px] font-semibold text-zinc-300 block">Cinema Optics & Film Texture</span>
+            <span className="text-[11px] font-semibold text-[#C6C6C6] block">Cinema Optics & Film Texture</span>
             {[
               { key: 'bloom', label: 'Pro-Mist Diffusion', desc: 'Soft highlight glow' },
               { key: 'halation', label: '35mm Halation', desc: 'Warm edge bleed around contrast' },
@@ -1336,12 +1352,12 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
             ].map((item) => {
               const val = (cg as unknown as Record<string, number>)[item.key] || 0;
               return (
-                <div key={item.key} className="space-y-1.5 pb-3 border-b border-white/[0.05] last:border-b-0">
+                <div key={item.key} className="space-y-1.5 pb-3 border-b border-[#2E2E2E] last:border-b-0">
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-zinc-200 font-medium">{item.label}</span>
-                    <span className="font-mono text-zinc-300 tabular-nums">{val}%</span>
+                    <span className="text-[#DCDCDC] font-medium">{item.label}</span>
+                    <span className="font-mono text-[#C6C6C6] tabular-nums">{val}%</span>
                   </div>
-                  <p className="text-[10px] text-zinc-500">{item.desc}</p>
+                  <p className="text-[10px] text-[#8A8A8A]">{item.desc}</p>
                   <input
                     type="range"
                     min="0"
@@ -1367,21 +1383,21 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 <button
                   key={lut.id}
                   onClick={() => onUpdateColorGrade(selectedClip.id, lut.settings)}
-                  className={`w-full flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors ${
+                  className={`w-full flex items-center gap-2.5 p-2 rounded-[3px] border text-left transition-colors ${
                     isActive
-                      ? 'border-white/30 bg-white/[0.08]'
-                      : 'border-white/[0.05] hover:border-white/15 bg-[#161619]'
+                      ? 'border-[#1473E6] bg-[#2E2E2E]'
+                      : 'border-[#2E2E2E] hover:border-[#4F4F4F] bg-[#1D1D1D]'
                   }`}
                 >
                   <div
-                    className="w-7 h-7 rounded shrink-0 border border-white/10"
+                    className="w-7 h-7 rounded shrink-0 border border-[#3E3E3E]"
                     style={{ background: lut.previewGradient }}
                   />
                   <div className="flex-1 min-w-0">
-                    <p className={`text-xs font-medium truncate ${isActive ? 'text-white' : 'text-zinc-200'}`}>
+                    <p className={`text-xs font-medium truncate ${isActive ? 'text-white' : 'text-[#DCDCDC]'}`}>
                       {lut.name}
                     </p>
-                    <p className="text-[10px] text-zinc-500 truncate">{lut.subtitle}</p>
+                    <p className="text-[10px] text-[#8A8A8A] truncate">{lut.subtitle}</p>
                   </div>
                 </button>
               );
@@ -1393,23 +1409,23 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
         {isTextClip && tc && activeTab === 'text' && (
           <div className="space-y-4">
             <div>
-              <span className="text-[11px] font-medium text-zinc-400 block mb-1.5">Text Content (Enter for new line)</span>
+              <span className="text-[11px] font-medium text-[#9E9E9E] block mb-1.5">Text Content (Enter for new line)</span>
               <textarea
                 value={tc.text}
                 onChange={(e) => onUpdateTextConfig(selectedClip.id, { text: e.target.value })}
                 rows={3}
-                className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md p-2 text-xs text-white outline-none focus:border-white/25 resize-none"
+                className="w-full bg-[#1C1C1C] border border-[#3A3A3A] rounded-[2px] p-2 text-xs text-white outline-none focus:border-[#1473E6] resize-none"
               />
             </div>
 
             {/* 102 Font Browser Trigger */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-zinc-400">Font Family ({FONT_LIBRARY.length} fonts)</span>
+                <span className="text-[11px] font-medium text-[#9E9E9E]">Font Family ({FONT_LIBRARY.length} fonts)</span>
               </div>
               <button
                 onClick={() => setShowFontPicker((p) => !p)}
-                className="w-full px-2.5 py-2 rounded-md bg-[#0B0B0D] border border-white/[0.08] hover:border-white/20 flex items-center justify-between text-left transition-colors"
+                className="w-full px-2.5 py-2 rounded-[2px] bg-[#1C1C1C] border border-[#3A3A3A] hover:border-[#555555] flex items-center justify-between text-left transition-colors"
               >
                 <span
                   className="text-sm text-white truncate"
@@ -1418,22 +1434,22 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   {tc.fontFamily}
                 </span>
                 {showFontPicker ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  <ChevronUp className="w-3.5 h-3.5 text-[#9E9E9E] shrink-0" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#9E9E9E] shrink-0" />
                 )}
               </button>
 
               {showFontPicker && (
-                <div className="bg-[#09090B] border border-white/[0.1] rounded-lg p-2 space-y-2">
-                  <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#141417] border border-white/[0.06]">
-                    <Search className="w-3 h-3 text-zinc-500 shrink-0" />
+                <div className="bg-[#181818] border border-[#424242] rounded-[3px] p-2 space-y-2">
+                  <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#181818] border border-[#353535]">
+                    <Search className="w-3 h-3 text-[#8A8A8A] shrink-0" />
                     <input
                       type="text"
                       value={fontSearch}
                       onChange={(e) => setFontSearch(e.target.value)}
                       placeholder={`Search ${FONT_LIBRARY.length} fonts...`}
-                      className="w-full bg-transparent text-[11px] text-white outline-none placeholder-zinc-500"
+                      className="w-full bg-transparent text-[11px] text-white outline-none placeholder-[#7A7A7A]"
                     />
                   </div>
 
@@ -1444,8 +1460,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                         onClick={() => setFontCategory(cat)}
                         className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
                           fontCategory === cat
-                            ? 'bg-white text-zinc-950 font-semibold'
-                            : 'bg-[#141417] text-zinc-400 hover:text-zinc-200'
+                            ? 'bg-[#1473E6] text-white font-semibold'
+                            : 'bg-[#181818] text-[#9E9E9E] hover:text-[#DCDCDC]'
                         }`}
                       >
                         {cat}
@@ -1465,8 +1481,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           }}
                           className={`w-full px-2.5 py-1.5 rounded flex items-center justify-between text-left transition-colors ${
                             isCurrent
-                              ? 'bg-white/[0.12] text-white'
-                              : 'hover:bg-white/[0.05] text-zinc-300'
+                              ? 'bg-[#1473E6] text-white'
+                              : 'hover:bg-[#2E2E2E] text-[#C6C6C6]'
                           }`}
                         >
                           <span
@@ -1475,7 +1491,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           >
                             {font.label}
                           </span>
-                          <span className="text-[9px] text-zinc-500 shrink-0 ml-2">
+                          <span className="text-[9px] text-[#8A8A8A] shrink-0 ml-2">
                             {font.category.split(' ')[0]}
                           </span>
                         </button>
@@ -1490,7 +1506,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               <select
                 value={tc.fontWeight}
                 onChange={(e) => onUpdateTextConfig(selectedClip.id, { fontWeight: e.target.value as TextLayer['fontWeight'] })}
-                className="bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2 py-1.5 text-[11px] text-zinc-200 outline-none cursor-pointer"
+                className="bg-[#1C1C1C] border border-[#3A3A3A] rounded-[2px] px-2 py-1.5 text-[11px] text-[#DCDCDC] outline-none cursor-pointer"
                 title="Font weight"
               >
                 <option value="400">Regular (400)</option>
@@ -1501,7 +1517,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 <option value="900">Black (900)</option>
               </select>
 
-              <div className="flex items-center bg-[#0B0B0D] border border-white/[0.08] rounded-md p-0.5">
+              <div className="flex items-center bg-[#1C1C1C] border border-[#3A3A3A] rounded-[2px] p-0.5">
                 <button
                   onClick={() =>
                     onUpdateTextConfig(selectedClip.id, {
@@ -1509,7 +1525,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                     })
                   }
                   className={`flex-1 py-1 flex items-center justify-center rounded text-[11px] transition-colors ${
-                    tc.fontStyle === 'italic' ? 'bg-white/[0.14] text-white' : 'text-zinc-400 hover:text-zinc-200'
+                    tc.fontStyle === 'italic' ? 'bg-[#1473E6] text-white' : 'text-[#9E9E9E] hover:text-[#DCDCDC]'
                   }`}
                   title="Italic"
                 >
@@ -1522,7 +1538,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                     })
                   }
                   className={`flex-1 py-1 flex items-center justify-center rounded text-[10px] font-mono font-bold transition-colors ${
-                    tc.textTransform === 'uppercase' ? 'bg-white/[0.14] text-white' : 'text-zinc-400 hover:text-zinc-200'
+                    tc.textTransform === 'uppercase' ? 'bg-[#1473E6] text-white' : 'text-[#9E9E9E] hover:text-[#DCDCDC]'
                   }`}
                   title="Uppercase"
                 >
@@ -1534,7 +1550,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                       textAlign: tc.textAlign === 'left' ? 'center' : tc.textAlign === 'center' ? 'right' : 'left',
                     })
                   }
-                  className="flex-1 py-1 flex items-center justify-center rounded text-zinc-300 hover:bg-white/[0.08]"
+                  className="flex-1 py-1 flex items-center justify-center rounded text-[#C6C6C6] hover:bg-[#2E2E2E]"
                   title="Alignment"
                 >
                   {tc.textAlign === 'left' && <AlignLeft className="w-3.5 h-3.5" />}
@@ -1544,11 +1560,11 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
             </div>
 
-            <div className="space-y-3 border-t border-white/[0.06] pt-3">
+            <div className="space-y-3 border-t border-[#353535] pt-3">
               <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
                   <span>Font Size</span>
-                  <span className="font-mono text-zinc-200 tabular-nums">{tc.fontSize}px</span>
+                  <span className="font-mono text-[#378EF0] tabular-nums">{tc.fontSize}px</span>
                 </div>
                 <input
                   type="range"
@@ -1561,9 +1577,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
                   <span>Letter Spacing</span>
-                  <span className="font-mono text-zinc-200 tabular-nums">{tc.letterSpacing || 0}px</span>
+                  <span className="font-mono text-[#378EF0] tabular-nums">{tc.letterSpacing || 0}px</span>
                 </div>
                 <input
                   type="range"
@@ -1576,9 +1592,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
                   <span>Line Height</span>
-                  <span className="font-mono text-zinc-200 tabular-nums">{(tc.lineHeight || 1.2).toFixed(1)}</span>
+                  <span className="font-mono text-[#378EF0] tabular-nums">{(tc.lineHeight || 1.2).toFixed(1)}</span>
                 </div>
                 <input
                   type="range"
@@ -1592,9 +1608,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2.5 border-t border-white/[0.06] pt-3">
+            <div className="space-y-2.5 border-t border-[#353535] pt-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-zinc-300">Fill & Gradient</span>
+                <span className="text-[11px] font-semibold text-[#C6C6C6]">Fill & Gradient</span>
                 <button
                   onClick={() =>
                     onUpdateTextConfig(selectedClip.id, {
@@ -1604,8 +1620,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   }
                   className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-colors ${
                     tc.gradientEnabled
-                      ? 'bg-white text-zinc-950 border-white'
-                      : 'border-white/[0.1] text-zinc-400 hover:text-white'
+                      ? 'bg-[#1473E6] text-white border-white'
+                      : 'border-[#424242] text-[#9E9E9E] hover:text-white'
                   }`}
                 >
                   Gradient
@@ -1614,41 +1630,41 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <span className="text-[10px] text-zinc-500 block mb-1">Primary Color</span>
+                  <span className="text-[10px] text-[#8A8A8A] block mb-1">Primary Color</span>
                   <input
                     type="color"
                     value={tc.color}
                     onChange={(e) => onUpdateTextConfig(selectedClip.id, { color: e.target.value })}
-                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
                   />
                 </div>
                 {tc.gradientEnabled ? (
                   <div>
-                    <span className="text-[10px] text-zinc-500 block mb-1">Second Color</span>
+                    <span className="text-[10px] text-[#8A8A8A] block mb-1">Second Color</span>
                     <input
                       type="color"
                       value={tc.gradientColor2 || '#38BDF8'}
                       onChange={(e) => onUpdateTextConfig(selectedClip.id, { gradientColor2: e.target.value })}
-                      className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                      className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
                     />
                   </div>
                 ) : (
                   <div>
-                    <span className="text-[10px] text-zinc-500 block mb-1">Stroke Color</span>
+                    <span className="text-[10px] text-[#8A8A8A] block mb-1">Stroke Color</span>
                     <input
                       type="color"
                       value={tc.strokeColor}
                       onChange={(e) => onUpdateTextConfig(selectedClip.id, { strokeColor: e.target.value })}
-                      className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                      className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
                     />
                   </div>
                 )}
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
                   <span>Outline Width</span>
-                  <span className="font-mono text-zinc-200 tabular-nums">{tc.strokeWidth}px</span>
+                  <span className="font-mono text-[#378EF0] tabular-nums">{tc.strokeWidth}px</span>
                 </div>
                 <input
                   type="range"
@@ -1661,20 +1677,20 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2.5 border-t border-white/[0.06] pt-3">
-              <span className="text-[11px] font-semibold text-zinc-300 block">Background Plate</span>
+            <div className="space-y-2.5 border-t border-[#353535] pt-3">
+              <span className="text-[11px] font-semibold text-[#C6C6C6] block">Background Plate</span>
               <div className="grid grid-cols-2 gap-2 items-center">
                 <div>
-                  <span className="text-[10px] text-zinc-500 block mb-1">Plate Color</span>
+                  <span className="text-[10px] text-[#8A8A8A] block mb-1">Plate Color</span>
                   <input
                     type="color"
                     value={tc.backgroundColor || '#09090B'}
                     onChange={(e) => onUpdateTextConfig(selectedClip.id, { backgroundColor: e.target.value })}
-                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-white/[0.08]"
+                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
                   />
                 </div>
                 <div>
-                  <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                     <span>Opacity</span>
                     <span className="font-mono">{Math.round((tc.backgroundOpacity || 0) * 100)}%</span>
                   </div>
@@ -1698,7 +1714,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               {(tc.backgroundOpacity || 0) > 0 && (
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                    <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                       <span>Padding</span>
                       <span className="font-mono">{tc.backgroundPadding ?? 12}px</span>
                     </div>
@@ -1712,7 +1728,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                     />
                   </div>
                   <div>
-                    <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                    <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                       <span>Radius</span>
                       <span className="font-mono">{tc.backgroundRadius ?? 6}px</span>
                     </div>
@@ -1729,10 +1745,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               )}
             </div>
 
-            <div className="space-y-2.5 border-t border-white/[0.06] pt-3">
+            <div className="space-y-2.5 border-t border-[#353535] pt-3">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                     <span>Drop Shadow</span>
                     <span className="font-mono">{tc.shadowBlur || 0}px</span>
                   </div>
@@ -1746,7 +1762,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   />
                 </div>
                 <div>
-                  <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                  <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                     <span>Neon Glow</span>
                     <span className="font-mono">{tc.glow || 0}px</span>
                   </div>
@@ -1762,11 +1778,11 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
 
               <div>
-                <span className="text-[11px] font-medium text-zinc-400 block mb-1.5">Entrance Animation</span>
+                <span className="text-[11px] font-medium text-[#9E9E9E] block mb-1.5">Entrance Animation</span>
                 <select
                   value={tc.animation}
                   onChange={(e) => onUpdateTextConfig(selectedClip.id, { animation: e.target.value as TextAnimation })}
-                  className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md p-2 text-xs text-zinc-200 outline-none cursor-pointer"
+                  className="w-full bg-[#1C1C1C] border border-[#3A3A3A] rounded-[2px] p-2 text-xs text-[#DCDCDC] outline-none cursor-pointer"
                 >
                   <option value="none">None (Static)</option>
                   <option value="fade">Fade In</option>
@@ -1793,9 +1809,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
           <div className="space-y-4">
             <div className="space-y-3">
               <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1.5">
                   <span>Scale</span>
-                  <span className="font-mono text-zinc-200 tabular-nums">{Math.round(tf.scale * 100)}%</span>
+                  <span className="font-mono text-[#378EF0] tabular-nums">{Math.round(tf.scale * 100)}%</span>
                 </div>
                 <input
                   type="range"
@@ -1809,9 +1825,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1.5">
                   <span>Rotation</span>
-                  <span className="font-mono text-zinc-200 tabular-nums">{tf.rotation}°</span>
+                  <span className="font-mono text-[#378EF0] tabular-nums">{tf.rotation}°</span>
                 </div>
                 <input
                   type="range"
@@ -1824,9 +1840,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1.5">
                   <span>Opacity</span>
-                  <span className="font-mono text-zinc-200 tabular-nums">{Math.round(tf.opacity * 100)}%</span>
+                  <span className="font-mono text-[#378EF0] tabular-nums">{Math.round(tf.opacity * 100)}%</span>
                 </div>
                 <input
                   type="range"
@@ -1841,9 +1857,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
               {isMediaClip && (
                 <div>
-                  <div className="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                  <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1.5">
                     <span>Corner Radius</span>
-                    <span className="font-mono text-zinc-200 tabular-nums">{tf.cornerRadius || 0}px</span>
+                    <span className="font-mono text-[#378EF0] tabular-nums">{tf.cornerRadius || 0}px</span>
                   </div>
                   <input
                     type="range"
@@ -1858,13 +1874,13 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               )}
             </div>
 
-            <div className="space-y-3 border-t border-white/[0.06] pt-3">
+            <div className="space-y-3 border-t border-[#353535] pt-3">
               <div>
-                <span className="text-[11px] font-medium text-zinc-400 block mb-1">Blend Mode</span>
+                <span className="text-[11px] font-medium text-[#9E9E9E] block mb-1">Blend Mode</span>
                 <select
                   value={tf.blendMode || 'source-over'}
                   onChange={(e) => onUpdateTransform(selectedClip.id, { blendMode: e.target.value as BlendMode })}
-                  className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md p-2 text-xs text-zinc-200 outline-none cursor-pointer"
+                  className="w-full bg-[#1C1C1C] border border-[#3A3A3A] rounded-[2px] p-2 text-xs text-[#DCDCDC] outline-none cursor-pointer"
                 >
                   <option value="source-over">Normal</option>
                   <option value="screen">Screen</option>
@@ -1877,11 +1893,11 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
 
               <div>
-                <span className="text-[11px] font-medium text-zinc-400 block mb-1">Camera Motion</span>
+                <span className="text-[11px] font-medium text-[#9E9E9E] block mb-1">Camera Motion</span>
                 <select
                   value={tf.motionEffect || 'none'}
                   onChange={(e) => onUpdateTransform(selectedClip.id, { motionEffect: e.target.value as MotionEffect })}
-                  className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md p-2 text-xs text-zinc-200 outline-none cursor-pointer"
+                  className="w-full bg-[#1C1C1C] border border-[#3A3A3A] rounded-[2px] p-2 text-xs text-[#DCDCDC] outline-none cursor-pointer"
                 >
                   <option value="none">Static</option>
                   <option value="ken_burns_in">Ken Burns Zoom In</option>
@@ -1895,9 +1911,9 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-3">
+            <div className="grid grid-cols-2 gap-2.5 border-t border-[#353535] pt-3">
               <div>
-                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                   <span>Fade In</span>
                   <span className="font-mono">{(tf.fadeIn || 0).toFixed(1)}s</span>
                 </div>
@@ -1912,7 +1928,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 />
               </div>
               <div>
-                <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
+                <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
                   <span>Fade Out</span>
                   <span className="font-mono">{(tf.fadeOut || 0).toFixed(1)}s</span>
                 </div>
@@ -1928,11 +1944,11 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
             </div>
 
-            <div className="flex gap-2 pt-2 border-t border-white/[0.06]">
+            <div className="flex gap-2 pt-2 border-t border-[#353535]">
               <button
                 onClick={() => onUpdateTransform(selectedClip.id, { flipX: !tf.flipX })}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md border text-xs font-medium transition-colors ${
-                  tf.flipX ? 'border-white/30 bg-white/[0.1] text-white' : 'border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-[2px] border text-xs font-medium transition-colors ${
+                  tf.flipX ? 'border-[#1473E6] bg-[#323232] text-white' : 'border-[#3A3A3A] text-[#9E9E9E] hover:text-[#DCDCDC]'
                 }`}
               >
                 <FlipHorizontal className="w-3.5 h-3.5" />
@@ -1940,8 +1956,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </button>
               <button
                 onClick={() => onUpdateTransform(selectedClip.id, { flipY: !tf.flipY })}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md border text-xs font-medium transition-colors ${
-                  tf.flipY ? 'border-white/30 bg-white/[0.1] text-white' : 'border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-[2px] border text-xs font-medium transition-colors ${
+                  tf.flipY ? 'border-[#1473E6] bg-[#323232] text-white' : 'border-[#3A3A3A] text-[#9E9E9E] hover:text-[#DCDCDC]'
                 }`}
               >
                 <FlipVertical className="w-3.5 h-3.5" />

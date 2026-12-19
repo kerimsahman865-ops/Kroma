@@ -15,7 +15,8 @@ import {
   Film,
   Music,
   Diamond,
-  Sparkles,
+  Wand2,
+  Menu,
 } from 'lucide-react';
 
 interface KromaTimelineProps {
@@ -227,40 +228,41 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
     }
   };
 
+  // Authentic matte Adobe Premiere Pro track colors
   const tracks = [
     {
       id: 'text',
       label: isEffectsMode ? 'FX1' : 'T1',
-      title: isEffectsMode ? 'Text & Motion' : 'Text',
+      title: isEffectsMode ? 'Text & Motion' : 'Graphics / Text',
       icon: isEffectsMode ? (
-        <Sparkles className="w-3 h-3 text-violet-300" />
+        <Wand2 className="w-3 h-3 text-[#C2B3E0]" />
       ) : (
-        <Type className="w-3 h-3 text-indigo-300" />
+        <Type className="w-3 h-3 text-[#D4A5CC]" />
       ),
       clipClass: isEffectsMode
-        ? 'bg-[#221A35] border-violet-400/40 text-violet-100'
-        : 'bg-[#1F1D32] border-indigo-400/35 text-indigo-100',
+        ? 'bg-[#4E3E7A] border-[#6E58AD] text-[#F1ECFA]'
+        : 'bg-[#6A3D61] border-[#8E5682] text-[#F7EAF4]',
     },
     {
       id: 'v2',
       label: 'V2',
-      title: 'Overlay',
-      icon: <Layers className="w-3 h-3 text-teal-300" />,
-      clipClass: 'bg-[#172627] border-teal-400/35 text-teal-100',
+      title: 'Overlay Video',
+      icon: <Layers className="w-3 h-3 text-[#8FC5C2]" />,
+      clipClass: 'bg-[#2B5B59] border-[#3F7F7C] text-[#E6F4F3]',
     },
     {
       id: 'v1',
       label: 'V1',
-      title: isEffectsMode ? 'Comp Layer' : 'Video',
-      icon: <Film className="w-3 h-3 text-sky-300" />,
-      clipClass: 'bg-[#172233] border-sky-400/35 text-sky-100',
+      title: isEffectsMode ? 'Comp Layer' : 'Video 1',
+      icon: <Film className="w-3 h-3 text-[#8CB8DE]" />,
+      clipClass: 'bg-[#2A4D6E] border-[#41729F] text-[#E8F1F8]',
     },
     {
       id: 'audio',
       label: 'A1',
-      title: 'Audio',
-      icon: <Music className="w-3 h-3 text-amber-300" />,
-      clipClass: 'bg-[#252016] border-amber-400/35 text-amber-100',
+      title: 'Audio 1',
+      icon: <Music className="w-3 h-3 text-[#8EC9B1]" />,
+      clipClass: 'bg-[#2A5847] border-[#3E7D65] text-[#E4F4EE]',
     },
   ];
 
@@ -275,140 +277,51 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
       onMouseMove={handleRulerMouseMove}
       onMouseUp={handleRulerMouseUp}
       onMouseLeave={handleRulerMouseUp}
-      className="h-56 bg-[#0B0B0D] border-t border-white/[0.06] flex flex-col shrink-0 select-none overflow-hidden"
+      className="h-[224px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden"
     >
-      {/* Timeline Action Bar */}
-      <div className="h-9 bg-[#111113] border-b border-white/[0.06] px-3 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-1.5">
-          {isEffectsMode && onAddKeyframeAtPlayhead && (
-            <>
-              <button
-                type="button"
-                onClick={() => selectedClipId && onAddKeyframeAtPlayhead(selectedClipId)}
-                disabled={!selectedClipId}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
-                  selectedClipId
-                    ? 'border-violet-400/50 bg-violet-500/20 text-violet-200 hover:bg-violet-500/30'
-                    : 'border-transparent text-zinc-600 cursor-not-allowed'
-                }`}
-                title="Insert diamond keyframe at playhead"
-              >
-                <Diamond className="w-3 h-3 fill-violet-300 text-violet-300" />
-                <span>+ Keyframe</span>
-              </button>
-              <div className="h-3.5 w-px bg-white/[0.08] mx-0.5" />
-            </>
-          )}
-
-          <button
-            onClick={handleSplit}
-            disabled={!canSplit}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
-              canSplit
-                ? 'border-white/[0.12] bg-white/[0.08] text-white hover:bg-white/[0.14] cursor-pointer'
-                : 'border-transparent text-zinc-600 cursor-not-allowed'
-            }`}
-            title="Split clip at playhead (C)"
-          >
-            <Scissors className="w-3.5 h-3.5" />
-            <span>Split</span>
-          </button>
-
-          <button
-            onClick={() => selectedClipId && onDuplicateClip(selectedClipId)}
-            disabled={!selectedClipId}
-            className={`p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors ${
-              !selectedClipId ? 'opacity-25 cursor-not-allowed' : 'cursor-pointer'
-            }`}
-            title="Duplicate clip"
-          >
-            <Copy className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            onClick={() => selectedClipId && onDeleteClip(selectedClipId)}
-            disabled={!selectedClipId}
-            className={`p-1.5 rounded-md text-zinc-400 hover:text-red-400 hover:bg-white/[0.06] transition-colors ${
-              !selectedClipId ? 'opacity-25 cursor-not-allowed' : 'cursor-pointer'
-            }`}
-            title="Delete clip (Del)"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-
-          <div className="h-3.5 w-px bg-white/[0.08] mx-1" />
-
-          <button
-            onClick={() => setIsSnapping(!isSnapping)}
-            className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-              isSnapping ? 'bg-white/[0.1] text-white' : 'text-zinc-500 hover:text-zinc-200'
-            }`}
-            title="Magnetic timeline snapping"
-          >
-            <Magnet className="w-3.5 h-3.5" />
-          </button>
-
-          {selectedClip && !isEffectsMode && (
-            <div className="hidden sm:flex items-center gap-1 ml-1 pl-2 border-l border-white/[0.08]">
-              <FastForward className="w-3 h-3 text-zinc-500 mr-0.5" />
-              {[0.5, 1, 1.5, 2].map((sp) => (
-                <button
-                  key={sp}
-                  onClick={() => onSetClipSpeed(selectedClip.id, sp)}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
-                    selectedClip.speed === sp
-                      ? 'bg-white/[0.14] text-white font-semibold'
-                      : 'text-zinc-500 hover:text-zinc-200'
-                  }`}
-                >
-                  {sp}x
-                </button>
-              ))}
-            </div>
-          )}
-
-          {isEffectsMode && selectedClip && (
-            <div className="hidden sm:flex items-center gap-2 ml-2 pl-2 border-l border-white/[0.08] text-[10.5px] font-mono text-zinc-400">
-              <span>{selectedClip.keyframes?.length || 0} keyframes</span>
-              <span className="text-violet-300">{selectedClip.easing || 'ease-in-out'}</span>
-            </div>
-          )}
+      {/* Docked Premiere Pro Panel Tab Bar */}
+      <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
+        <div className="flex items-center h-full gap-1">
+          <div className="h-full px-2.5 flex items-center gap-1.5 border-b-2 border-[#1473E6] text-[11.5px] font-medium text-[#EBEBEB] bg-[#232323]">
+            <span>{isEffectsMode ? 'Composition Timeline' : 'Timeline: Sequence 01'}</span>
+            <Menu className="w-3 h-3 text-[#7E7E7E] ml-1" />
+          </div>
         </div>
 
-        {/* Right: Stereo Level & Timeline Zoom */}
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded bg-[#0B0B0D] border border-white/[0.05]">
-            <Volume2 className="w-3 h-3 text-zinc-500" />
-            <div className="flex flex-col gap-0.5 w-14">
-              <div className="h-1 bg-white/[0.08] rounded-full overflow-hidden">
+        <div className="flex items-center gap-2.5">
+          {/* Stereo Audio Meter */}
+          <div className="hidden sm:flex items-center gap-1.5">
+            <Volume2 className="w-3 h-3 text-[#8C8C8C]" />
+            <div className="flex flex-col gap-[2px] w-16">
+              <div className="h-[3px] bg-[#121212] overflow-hidden">
                 <div
-                  className="h-full bg-emerald-400 transition-all duration-75"
+                  className="h-full bg-[#4CA86B] transition-all duration-75"
                   style={{ width: `${vuLeft * 100}%` }}
                 />
               </div>
-              <div className="h-1 bg-white/[0.08] rounded-full overflow-hidden">
+              <div className="h-[3px] bg-[#121212] overflow-hidden">
                 <div
-                  className="h-full bg-emerald-400 transition-all duration-75"
+                  className="h-full bg-[#4CA86B] transition-all duration-75"
                   style={{ width: `${vuRight * 100}%` }}
                 />
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 bg-[#0B0B0D] rounded-md p-0.5 border border-white/[0.05]">
+          <div className="flex items-center gap-0.5 bg-[#161616] rounded-[2px] border border-[#353535]">
             <button
               onClick={() => setTimelineZoom((z) => Math.max(0.75, z - 0.25))}
-              className="p-1 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              className="p-0.5 px-1 text-[#9E9E9E] hover:text-white cursor-pointer"
               title="Zoom out timeline"
             >
               <ZoomOut className="w-3 h-3" />
             </button>
-            <span className="text-[10px] font-mono text-zinc-400 px-1 tabular-nums">
+            <span className="text-[10px] font-mono text-[#CCCCCC] px-1 tabular-nums">
               {Math.round(timelineZoom * 100)}%
             </span>
             <button
               onClick={() => setTimelineZoom((z) => Math.min(2.5, z + 0.25))}
-              className="p-1 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              className="p-0.5 px-1 text-[#9E9E9E] hover:text-white cursor-pointer"
               title="Zoom in timeline"
             >
               <ZoomIn className="w-3 h-3" />
@@ -417,26 +330,126 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
         </div>
       </div>
 
+      {/* Compact Action Toolbar */}
+      <div className="h-[30px] bg-[#202020] border-b border-[#323232] px-2.5 flex items-center gap-1 shrink-0">
+        {isEffectsMode && onAddKeyframeAtPlayhead && (
+          <>
+            <button
+              type="button"
+              onClick={() => selectedClipId && onAddKeyframeAtPlayhead(selectedClipId)}
+              disabled={!selectedClipId}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[11px] font-medium border transition-colors ${
+                selectedClipId
+                  ? 'border-[#1473E6] bg-[#1473E6]/20 text-white hover:bg-[#1473E6]/35 cursor-pointer'
+                  : 'border-transparent text-[#666666] cursor-not-allowed'
+              }`}
+              title="Insert diamond keyframe at playhead"
+            >
+              <Diamond className="w-2.5 h-2.5 fill-current" />
+              <span>Add Keyframe</span>
+            </button>
+            <div className="h-3.5 w-px bg-[#383838] mx-1" />
+          </>
+        )}
+
+        <button
+          onClick={handleSplit}
+          disabled={!canSplit}
+          className={`flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[11px] font-medium border transition-colors ${
+            canSplit
+              ? 'border-[#454545] bg-[#2E2E2E] text-[#EBEBEB] hover:bg-[#3A3A3A] cursor-pointer'
+              : 'border-transparent text-[#666666] cursor-not-allowed'
+          }`}
+          title="Razor split clip at playhead (C)"
+        >
+          <Scissors className="w-3 h-3" />
+          <span>Split</span>
+        </button>
+
+        <button
+          onClick={() => selectedClipId && onDuplicateClip(selectedClipId)}
+          disabled={!selectedClipId}
+          className={`p-1 rounded-[2px] text-[#A8A8A8] hover:text-white hover:bg-[#323232] transition-colors ${
+            !selectedClipId ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'
+          }`}
+          title="Duplicate clip"
+        >
+          <Copy className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          onClick={() => selectedClipId && onDeleteClip(selectedClipId)}
+          disabled={!selectedClipId}
+          className={`p-1 rounded-[2px] text-[#A8A8A8] hover:text-[#F05A5A] hover:bg-[#323232] transition-colors ${
+            !selectedClipId ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'
+          }`}
+          title="Delete clip (Del)"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+
+        <div className="h-3.5 w-px bg-[#383838] mx-1" />
+
+        <button
+          onClick={() => setIsSnapping(!isSnapping)}
+          className={`p-1 rounded-[2px] border transition-colors cursor-pointer ${
+            isSnapping
+              ? 'bg-[#1473E6]/25 border-[#1473E6] text-[#66ADFF]'
+              : 'border-transparent text-[#8C8C8C] hover:text-white hover:bg-[#323232]'
+          }`}
+          title="Snap in Timeline (S)"
+        >
+          <Magnet className="w-3.5 h-3.5" />
+        </button>
+
+        {selectedClip && !isEffectsMode && (
+          <div className="hidden sm:flex items-center gap-0.5 ml-2 pl-2 border-l border-[#383838]">
+            <FastForward className="w-3 h-3 text-[#8C8C8C] mr-1" />
+            {[0.5, 1, 1.5, 2].map((sp) => (
+              <button
+                key={sp}
+                onClick={() => onSetClipSpeed(selectedClip.id, sp)}
+                className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono transition-colors cursor-pointer ${
+                  selectedClip.speed === sp
+                    ? 'bg-[#1473E6] text-white font-medium'
+                    : 'text-[#9E9E9E] hover:text-white hover:bg-[#323232]'
+                }`}
+              >
+                {sp}x
+              </button>
+            ))}
+          </div>
+        )}
+
+        {isEffectsMode && selectedClip && (
+          <div className="hidden sm:flex items-center gap-2 ml-2 pl-2 border-l border-[#383838] text-[10.5px] font-mono text-[#A8A8A8]">
+            <span>{selectedClip.keyframes?.length || 0} KF</span>
+            <span className="text-[#66ADFF]">{selectedClip.easing || 'ease-in-out'}</span>
+          </div>
+        )}
+      </div>
+
       {/* Tracks Area */}
       <div className="flex-1 flex overflow-hidden">
-        <div className="w-20 bg-[#0D0D0F] border-r border-white/[0.06] flex flex-col shrink-0">
-          <div className="h-6 border-b border-white/[0.06] flex items-center justify-center text-[9px] font-mono text-zinc-600 uppercase">
+        {/* Track Headers */}
+        <div className="w-[82px] bg-[#1C1C1C] border-r border-[#353535] flex flex-col shrink-0">
+          <div className="h-[22px] border-b border-[#353535] flex items-center justify-center text-[9.5px] font-mono text-[#7E7E7E] uppercase">
             {isEffectsMode ? 'Comp' : 'Tracks'}
           </div>
           {tracks.map((t) => (
             <div
               key={t.id}
-              className="flex-1 border-b border-white/[0.04] px-2.5 flex items-center gap-1.5 text-[11px]"
+              className="flex-1 border-b border-[#2B2B2B] px-2.5 flex items-center gap-2 text-[11px] bg-[#1F1F1F]"
               title={t.title}
             >
               {t.icon}
-              <span className="font-mono text-zinc-400 font-medium">{t.label}</span>
+              <span className="font-mono text-[#CCCCCC] font-medium">{t.label}</span>
             </div>
           ))}
         </div>
 
-        {/* Scrollable Grid */}
-        <div className="flex-1 overflow-x-auto overflow-y-hidden relative">
+        {/* Scrollable Ruler + Lanes */}
+        <div className="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#181818]">
           <div
             ref={trackContainerRef}
             className="h-full flex flex-col relative"
@@ -446,7 +459,7 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
             <div
               ref={rulerRef}
               onMouseDown={handleRulerMouseDown}
-              className="h-6 bg-[#0E0E11] border-b border-white/[0.06] relative cursor-pointer shrink-0"
+              className="h-[22px] bg-[#1E1E1E] border-b border-[#353535] relative cursor-pointer shrink-0"
             >
               {Array.from({ length: Math.ceil(duration) + 1 }).map((_, sec) => {
                 const leftPercent = (sec / duration) * 100;
@@ -456,9 +469,9 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                     className="absolute top-0 bottom-0 flex flex-col items-start pointer-events-none"
                     style={{ left: `${leftPercent}%` }}
                   >
-                    <div className="h-2 w-px bg-zinc-700" />
-                    <span className="font-mono text-[9px] text-zinc-500 ml-1 tabular-nums">
-                      {sec}s
+                    <div className="h-2 w-px bg-[#5C5C5C]" />
+                    <span className="font-mono text-[9px] text-[#8E8E8E] ml-1 tabular-nums leading-none mt-0.5">
+                      00:{String(sec).padStart(2, '0')}
                     </span>
                   </div>
                 );
@@ -472,7 +485,7 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                 return (
                   <div
                     key={t.id}
-                    className="flex-1 border-b border-white/[0.04] relative bg-[#0A0A0C]"
+                    className="flex-1 border-b border-[#292929] relative bg-[#181818]"
                   >
                     {trackClips.map((clip) => {
                       const isSelected = selectedClipId === clip.id;
@@ -492,57 +505,55 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                             e.stopPropagation();
                             onSelectClip(clip.id);
                           }}
-                          className={`group absolute top-1 bottom-1 rounded-md px-2.5 flex items-center justify-between cursor-grab active:cursor-grabbing border transition-colors overflow-hidden ${
+                          className={`group absolute top-[2px] bottom-[2px] rounded-[2px] px-2 flex items-center justify-between cursor-grab active:cursor-grabbing border transition-colors overflow-hidden ${
                             t.clipClass
                           } ${
                             isSelected
-                              ? isEffectsMode
-                                ? 'ring-1 ring-violet-300 border-violet-300 z-10'
-                                : 'ring-1 ring-white border-white z-10'
-                              : 'hover:brightness-125'
+                              ? 'ring-1 ring-[#EBEBEB] border-[#EBEBEB] z-10'
+                              : 'hover:brightness-110'
                           }`}
                           style={{
                             left: `${leftPercent}%`,
                             width: `${widthPercent}%`,
                           }}
-                          title="Drag clip to move · drag edges to trim"
+                          title="Drag to move · drag edges to trim"
                         >
                           {/* Left Trim Handle */}
                           <div
                             onMouseDown={(e) => startClipDrag(e, clip, 'trim-left')}
-                            className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize z-30 bg-white/0 group-hover:bg-white/25 hover:!bg-white/60 transition-colors"
+                            className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize z-30 bg-white/0 group-hover:bg-white/30 hover:!bg-[#1473E6] transition-colors"
                             title="Trim clip start"
                           />
 
                           {/* Right Trim Handle */}
                           <div
                             onMouseDown={(e) => startClipDrag(e, clip, 'trim-right')}
-                            className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize z-30 bg-white/0 group-hover:bg-white/25 hover:!bg-white/60 transition-colors"
+                            className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize z-30 bg-white/0 group-hover:bg-white/30 hover:!bg-[#1473E6] transition-colors"
                             title="Trim clip end"
                           />
 
                           {clip.kind === 'image' && clip.mediaUrl && (
-                            <div className="absolute inset-0 opacity-25 pointer-events-none flex overflow-hidden">
+                            <div className="absolute inset-0 opacity-20 pointer-events-none flex overflow-hidden">
                               {Array.from({ length: 6 }).map((_, idx) => (
                                 <img
                                   key={idx}
                                   src={clip.mediaUrl}
                                   alt=""
                                   referrerPolicy="no-referrer"
-                                  className="h-full w-14 object-cover border-r border-black/40"
+                                  className="h-full w-14 object-cover border-r border-black/30"
                                 />
                               ))}
                             </div>
                           )}
 
                           {clip.kind === 'audio' && (
-                            <div className="absolute inset-0 flex items-center px-1 gap-0.5 pointer-events-none opacity-45">
-                              {Array.from({ length: 48 }).map((_, idx) => {
-                                const h = 25 + Math.abs(Math.sin(idx * 0.65) * 65);
+                            <div className="absolute inset-0 flex items-center px-1 gap-[1px] pointer-events-none opacity-45">
+                              {Array.from({ length: 56 }).map((_, idx) => {
+                                const h = 20 + Math.abs(Math.sin(idx * 0.65) * 65);
                                 return (
                                   <div
                                     key={idx}
-                                    className="flex-1 bg-amber-400/70 rounded-full"
+                                    className="flex-1 bg-[#9BE0C4]"
                                     style={{ height: `${h}%` }}
                                   />
                                 );
@@ -552,7 +563,7 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
 
                           {/* Keyframe Diamonds */}
                           {clip.keyframes && clip.keyframes.length > 0 && (
-                            <div className="absolute inset-x-0 bottom-1 h-2.5 pointer-events-none z-20">
+                            <div className="absolute inset-x-0 bottom-0.5 h-2.5 pointer-events-none z-20">
                               {clip.keyframes.map((kf) => {
                                 const kfPos = Math.max(
                                   2,
@@ -567,11 +578,7 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                                       onSelectClip(clip.id);
                                       onSeek(clip.start + kf.time);
                                     }}
-                                    className={`pointer-events-auto absolute top-0 rotate-45 -translate-x-1/2 hover:scale-125 transition-transform cursor-pointer border border-zinc-950 ${
-                                      isEffectsMode
-                                        ? 'w-2.5 h-2.5 bg-violet-300'
-                                        : 'w-2 h-2 bg-cyan-300'
-                                    }`}
+                                    className="pointer-events-auto absolute top-0 rotate-45 -translate-x-1/2 hover:scale-125 transition-transform cursor-pointer border border-[#141414] w-2 h-2 bg-[#EBEBEB]"
                                     style={{ left: `${kfPos}%` }}
                                     title={`Keyframe at ${kf.time.toFixed(2)}s`}
                                   />
@@ -581,16 +588,14 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                           )}
 
                           <div className="relative z-10 flex items-center gap-1.5 min-w-0">
-                            <span className="truncate font-medium text-[11px] drop-shadow">
-                              {clip.name}
-                            </span>
+                            <span className="truncate font-medium text-[11px]">{clip.name}</span>
                             {isEffectsMode && hasFx && (
-                              <span className="text-[8.5px] font-mono font-bold px-1 rounded bg-violet-400/25 text-violet-200 border border-violet-400/35 shrink-0">
-                                FX
+                              <span className="text-[8.5px] font-mono font-bold px-1 rounded-[1px] bg-black/35 text-[#EBEBEB] shrink-0">
+                                fx
                               </span>
                             )}
                           </div>
-                          <span className="relative z-10 text-[9px] font-mono opacity-75 shrink-0 ml-1 tabular-nums">
+                          <span className="relative z-10 text-[9px] font-mono opacity-80 shrink-0 ml-1 tabular-nums">
                             {clip.duration.toFixed(1)}s
                           </span>
                         </div>
@@ -600,12 +605,12 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                 );
               })}
 
-              {/* Playhead */}
+              {/* Classic Premiere Pro Blue Playhead */}
               <div
-                className="absolute top-0 bottom-0 w-px bg-white z-20 pointer-events-none"
+                className="absolute top-0 bottom-0 w-[1.5px] bg-[#1473E6] z-20 pointer-events-none"
                 style={{ left: `${(currentTime / duration) * 100}%` }}
               >
-                <div className="w-2.5 h-2.5 bg-white -translate-x-1/2 -translate-y-1.5 rounded-[2px] shadow-sm" />
+                <div className="w-[10px] h-[10px] bg-[#1473E6] -translate-x-[4px] -translate-y-[8px] [clip-path:polygon(0_0,100%_0,100%_55%,50%_100%,0_55%)]" />
               </div>
             </div>
           </div>

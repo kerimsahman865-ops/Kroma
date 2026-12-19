@@ -294,40 +294,40 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
       : { backgroundColor: '#070709' };
 
   return (
-    <div className="fixed inset-0 z-[90] bg-[#08080A]/95 backdrop-blur-md flex flex-col select-none">
+    <div className="fixed inset-0 z-[90] bg-[#141414] flex flex-col select-none">
       {/* Top Toolbar */}
-      <div className="h-14 px-4 bg-[#111114] border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
+      <div className="h-[42px] px-3.5 bg-[#1C1C1C] border-b border-[#353535] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="text-xs font-semibold text-white truncate">
-            Touch Up Cutout <span className="text-zinc-500 font-normal">· {clipName}</span>
+          <div className="text-[12px] font-semibold text-[#EBEBEB] truncate">
+            Refine Cutout <span className="text-[#8E8E8E] font-normal">— {clipName}</span>
           </div>
 
-          <div className="h-4 w-px bg-white/[0.1] hidden sm:block" />
+          <div className="h-4 w-px bg-[#383838] hidden sm:block" />
 
           {/* Erase / Restore Switch */}
-          <div className="flex p-0.5 rounded-lg bg-[#09090B] border border-white/[0.08]">
+          <div className="flex p-[2px] rounded-[3px] bg-[#161616] border border-[#353535]">
             <button
               type="button"
               onClick={() => setMode('erase')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-[2px] text-[11px] font-medium cursor-pointer transition-colors ${
                 mode === 'erase'
-                  ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30'
-                  : 'text-zinc-400 hover:text-white border border-transparent'
+                  ? 'bg-[#8F3535] text-white'
+                  : 'text-[#A8A8A8] hover:text-white'
               }`}
             >
-              <Eraser className="w-3.5 h-3.5" />
+              <Eraser className="w-3 h-3" />
               <span>Erase</span>
             </button>
             <button
               type="button"
               onClick={() => setMode('restore')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-[2px] text-[11px] font-medium cursor-pointer transition-colors ${
                 mode === 'restore'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                  : 'text-zinc-400 hover:text-white border border-transparent'
+                  ? 'bg-[#2A5847] text-white'
+                  : 'text-[#A8A8A8] hover:text-white'
               }`}
             >
-              <Paintbrush className="w-3.5 h-3.5" />
+              <Paintbrush className="w-3 h-3" />
               <span>Restore</span>
             </button>
           </div>
@@ -336,7 +336,7 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
         {/* Center Brush Controls */}
         <div className="hidden md:flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-zinc-400">Size</span>
+            <span className="text-[11px] text-[#9E9E9E]">Size</span>
             <input
               type="range"
               min={6}
@@ -345,13 +345,13 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
               onChange={(e) => setBrushSize(Number(e.target.value))}
               className="kroma-slider w-24"
             />
-            <span className="font-mono text-[10.5px] text-zinc-200 w-8 tabular-nums">
+            <span className="font-mono text-[10.5px] text-[#378EF0] w-8 tabular-nums">
               {brushSize}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-zinc-400">Hardness</span>
+            <span className="text-[11px] text-[#9E9E9E]">Hardness</span>
             <input
               type="range"
               min={0}
@@ -360,7 +360,7 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
               onChange={(e) => setHardness(Number(e.target.value))}
               className="kroma-slider w-20"
             />
-            <span className="font-mono text-[10.5px] text-zinc-200 w-8 tabular-nums">
+            <span className="font-mono text-[10.5px] text-[#378EF0] w-8 tabular-nums">
               {hardness}%
             </span>
           </div>
@@ -372,19 +372,19 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
             type="button"
             onClick={handleUndo}
             disabled={!canUndo}
-            className="p-1.5 rounded-md text-zinc-300 hover:text-white hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer"
+            className="p-1 rounded-[2px] text-[#CCCCCC] hover:text-white hover:bg-[#323232] disabled:opacity-30 cursor-pointer"
             title="Undo"
           >
-            <Undo2 className="w-4 h-4" />
+            <Undo2 className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
             onClick={handleRedo}
             disabled={!canRedo}
-            className="p-1.5 rounded-md text-zinc-300 hover:text-white hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer"
+            className="p-1 rounded-[2px] text-[#CCCCCC] hover:text-white hover:bg-[#323232] disabled:opacity-30 cursor-pointer"
             title="Redo"
           >
-            <Redo2 className="w-4 h-4" />
+            <Redo2 className="w-3.5 h-3.5" />
           </button>
 
           <button
@@ -394,10 +394,10 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
             onMouseLeave={() => setShowOriginal(false)}
             onTouchStart={() => setShowOriginal(true)}
             onTouchEnd={() => setShowOriginal(false)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium cursor-pointer transition-colors ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border text-[11px] font-medium cursor-pointer transition-colors ${
               showOriginal
-                ? 'bg-white text-zinc-950 border-white'
-                : 'bg-[#16161A] text-zinc-200 border-white/[0.1] hover:border-white/25'
+                ? 'bg-[#1473E6] text-white border-[#1473E6]'
+                : 'bg-[#2C2C2C] text-[#D4D4D4] border-[#424242] hover:bg-[#363636]'
             }`}
             title="Hold to view original photo"
           >
@@ -408,7 +408,7 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.08] cursor-pointer ml-1"
+            className="p-1 rounded-[2px] text-[#A8A8A8] hover:text-white hover:bg-[#323232] cursor-pointer ml-0.5"
             title="Cancel"
           >
             <X className="w-4 h-4" />
@@ -417,10 +417,10 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-[3px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-[11.5px] font-medium cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
-            <span>Save Cutout</span>
+            <span>Apply Cutout</span>
           </button>
         </div>
       </div>
@@ -434,10 +434,10 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
           setZoom((z) => Math.max(0.5, Math.min(3.5, Number((z + delta).toFixed(2)))));
         }}
         onPointerLeave={() => setCursorPos((c) => ({ ...c, visible: false }))}
-        className="flex-1 relative overflow-auto flex items-center justify-center p-8"
+        className="flex-1 relative overflow-auto flex items-center justify-center p-8 bg-[#181818]"
       >
         <div
-          className="relative rounded-md shadow-2xl border border-white/[0.12] overflow-hidden shrink-0"
+          className="relative border border-[#383838] overflow-hidden shrink-0"
           style={{
             ...bgStyle,
             transform: `scale(${zoom})`,
@@ -467,8 +467,8 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
         {/* Live Brush Ring Cursor */}
         {cursorPos.visible && !showOriginal && (
           <div
-            className={`pointer-events-none fixed sm:absolute rounded-full border-2 shadow-sm -translate-x-1/2 -translate-y-1/2 z-40 ${
-              mode === 'erase' ? 'border-rose-400 bg-rose-400/10' : 'border-emerald-400 bg-emerald-400/10'
+            className={`pointer-events-none fixed sm:absolute rounded-full border-2 -translate-x-1/2 -translate-y-1/2 z-40 ${
+              mode === 'erase' ? 'border-[#E06C6C] bg-[#E06C6C]/10' : 'border-[#4CA86B] bg-[#4CA86B]/10'
             }`}
             style={{
               left: `${cursorPos.x}px`,
@@ -481,9 +481,9 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
       </div>
 
       {/* Bottom Preview Backdrop & Zoom Bar */}
-      <div className="h-11 px-4 bg-[#111114] border-t border-white/[0.08] flex items-center justify-between shrink-0 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-zinc-500">Preview BG:</span>
+      <div className="h-[34px] px-3.5 bg-[#1C1C1C] border-t border-[#353535] flex items-center justify-between shrink-0 text-[11px]">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[#8E8E8E] mr-1">Preview BG:</span>
           {(
             [
               { id: 'checker', label: 'Transparent' },
@@ -496,10 +496,10 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
               key={opt.id}
               type="button"
               onClick={() => setPreviewBg(opt.id)}
-              className={`px-2 py-0.5 rounded border text-[11px] cursor-pointer transition-colors ${
+              className={`px-2 py-0.5 rounded-[2px] border text-[10.5px] cursor-pointer transition-colors ${
                 previewBg === opt.id
-                  ? 'bg-white/[0.15] border-white/30 text-white'
-                  : 'bg-transparent border-white/[0.06] text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#1473E6]/25 border-[#1473E6] text-white'
+                  : 'bg-[#232323] border-[#383838] text-[#A8A8A8] hover:text-white'
               }`}
             >
               {opt.label}
@@ -507,28 +507,28 @@ export const KromaCutoutBrushModal: React.FC<KromaCutoutBrushModalProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-            className="p-1 rounded hover:bg-white/[0.08] text-zinc-400 hover:text-white cursor-pointer"
+            className="p-1 rounded-[2px] hover:bg-[#323232] text-[#A8A8A8] hover:text-white cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
-          <span className="font-mono text-[11px] text-zinc-300 w-11 text-center tabular-nums">
+          <span className="font-mono text-[10.5px] text-[#CCCCCC] w-11 text-center tabular-nums">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(3.5, Number((z + 0.25).toFixed(2))))}
-            className="p-1 rounded hover:bg-white/[0.08] text-zinc-400 hover:text-white cursor-pointer"
+            className="p-1 rounded-[2px] hover:bg-[#323232] text-[#A8A8A8] hover:text-white cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
             onClick={() => setZoom(1)}
-            className="px-2 py-0.5 rounded border border-white/[0.08] text-[10.5px] text-zinc-300 hover:text-white cursor-pointer ml-1"
+            className="px-2 py-0.5 rounded-[2px] border border-[#3E3E3E] bg-[#282828] text-[10.5px] text-[#D4D4D4] hover:text-white cursor-pointer ml-1"
           >
             Fit
           </button>

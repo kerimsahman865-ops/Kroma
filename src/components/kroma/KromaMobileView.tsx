@@ -202,9 +202,9 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#09090B] text-zinc-100 select-none overflow-hidden h-full">
+    <div className="flex-1 flex flex-col bg-[#181818] text-[#EBEBEB] select-none overflow-hidden h-full">
       {/* Minimal Top Bar */}
-      <header className="h-11 bg-[#0B0B0D] border-b border-white/[0.06] px-3 flex items-center justify-between shrink-0 z-20">
+      <header className="h-11 bg-[#1C1C1C] border-b border-[#353535] px-3 flex items-center justify-between shrink-0 z-20">
         <div className="flex items-center gap-2">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="text-white">
             <rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor" strokeWidth="1.75" />
@@ -216,14 +216,14 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => onChangeAspectRatio(aspectRatio === '9:16' ? '16:9' : '9:16')}
-            className="px-2 py-1 rounded-md bg-[#141417] border border-white/[0.06] text-[11px] font-mono text-zinc-300"
+            className="px-2 py-1 rounded-md bg-[#1C1C1C] border border-[#353535] text-[11px] font-mono text-[#C6C6C6]"
           >
             {aspectRatio}
           </button>
 
           <button
             onClick={onOpenLauncher}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#141417] border border-white/[0.08] text-zinc-200 text-[11px] font-medium hover:text-white"
+            className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#1C1C1C] border border-[#3A3A3A] text-[#DCDCDC] text-[11px] font-medium hover:text-white"
             title="App Launcher & Downloads"
           >
             <Layers className="w-3.5 h-3.5" />
@@ -232,7 +232,7 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
 
           <button
             onClick={() => onChangeDeviceMode('pc')}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#141417] border border-white/[0.06] text-zinc-300 text-[11px] font-medium hover:text-white"
+            className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#1C1C1C] border border-[#353535] text-[#C6C6C6] text-[11px] font-medium hover:text-white"
           >
             <Monitor className="w-3.5 h-3.5" />
             <span>Desktop</span>
@@ -240,7 +240,7 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
 
           <button
             onClick={onOpenExport}
-            className="flex items-center gap-1 px-3 py-1 rounded-md bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold"
+            className="flex items-center gap-1 px-3 py-1 rounded-md bg-[#1473E6] hover:bg-[#0D66D0] text-white text-xs font-semibold"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export</span>
@@ -249,9 +249,9 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
       </header>
 
       {/* Main Preview */}
-      <div className="flex-1 flex flex-col items-center justify-center p-4 min-h-0 overflow-hidden bg-[#09090B]">
+      <div className="flex-1 flex flex-col items-center justify-center p-4 min-h-0 overflow-hidden bg-[#181818]">
         <div
-          className={`relative rounded-sm overflow-hidden border border-white/[0.08] flex items-center justify-center bg-black ${
+          className={`relative rounded-sm overflow-hidden border border-[#3A3A3A] flex items-center justify-center bg-black ${
             aspectRatio === '9:16' ? 'aspect-[9/16] h-full' : 'aspect-video w-full max-w-md'
           }`}
         >
@@ -265,11 +265,11 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
       </div>
 
       {/* Scrubber */}
-      <div className="px-4 py-2.5 bg-[#0D0D0F] border-t border-white/[0.06] shrink-0">
+      <div className="px-4 py-2.5 bg-[#0D0D0F] border-t border-[#353535] shrink-0">
         <div className="flex items-center gap-3">
           <button
             onClick={onTogglePlay}
-            className="w-9 h-9 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 flex items-center justify-center active:scale-95 transition-transform shrink-0"
+            className="w-9 h-9 rounded-full bg-[#1473E6] hover:bg-[#0D66D0] text-white flex items-center justify-center active:scale-95 transition-transform shrink-0"
           >
             {isPlaying ? (
               <Pause className="w-4 h-4 fill-zinc-950 stroke-zinc-950" />
@@ -279,8 +279,8 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
           </button>
 
           <div className="flex-1 space-y-1">
-            <div className="flex justify-between text-[10px] font-mono text-zinc-400 tabular-nums">
-              <span className="text-zinc-200">{formatTimecode(currentTime)}</span>
+            <div className="flex justify-between text-[10px] font-mono text-[#9E9E9E] tabular-nums">
+              <span className="text-[#DCDCDC]">{formatTimecode(currentTime)}</span>
               <span>{formatTimecode(duration)}</span>
             </div>
             <input
@@ -298,9 +298,9 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
 
       {/* Bottom Tool Sheet */}
       {activeDrawer !== 'none' && (
-        <div className="h-64 bg-[#111113] border-t border-white/[0.08] p-3.5 flex flex-col shrink-0">
-          <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-white/[0.06]">
-            <span className="text-xs font-semibold text-zinc-200">
+        <div className="h-64 bg-[#232323] border-t border-[#3A3A3A] p-3.5 flex flex-col shrink-0">
+          <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-[#353535]">
+            <span className="text-xs font-semibold text-[#DCDCDC]">
               {activeDrawer === 'cut' && 'Edit Clip'}
               {activeDrawer === 'animate' && 'Animations & Custom Keyframes'}
               {activeDrawer === 'luts' && 'Color Looks (LUTs)'}
@@ -312,7 +312,7 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
             </span>
             <button
               onClick={() => setActiveDrawer('none')}
-              className="p-1 rounded text-zinc-400 hover:text-white"
+              className="p-1 rounded text-[#9E9E9E] hover:text-white"
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -323,14 +323,14 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
               <div className="grid grid-cols-3 gap-2">
                 <button
                   onClick={() => selectedClip && onSplitClip(selectedClip.id, currentTime)}
-                  className="p-3 rounded-lg bg-[#18181B] border border-white/[0.06] flex flex-col items-center gap-1.5 text-xs font-medium text-white"
+                  className="p-3 rounded-lg bg-[#18181B] border border-[#353535] flex flex-col items-center gap-1.5 text-xs font-medium text-white"
                 >
                   <Scissors className="w-4 h-4" />
                   <span>Split</span>
                 </button>
                 <button
                   onClick={() => selectedClip && onDuplicateClip(selectedClip.id)}
-                  className="p-3 rounded-lg bg-[#18181B] border border-white/[0.06] flex flex-col items-center gap-1.5 text-xs font-medium text-zinc-200"
+                  className="p-3 rounded-lg bg-[#18181B] border border-[#353535] flex flex-col items-center gap-1.5 text-xs font-medium text-[#DCDCDC]"
                 >
                   <Copy className="w-4 h-4" />
                   <span>Duplicate</span>
@@ -357,13 +357,13 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
                   </button>
                   <button
                     onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'slide')}
-                    className="px-3 py-2 rounded-lg bg-[#18181B] border border-white/[0.08] text-xs text-zinc-200"
+                    className="px-3 py-2 rounded-lg bg-[#18181B] border border-[#3A3A3A] text-xs text-[#DCDCDC]"
                   >
                     2-Pt Slide
                   </button>
                   <button
                     onClick={() => onApplyQuickKeyframePattern(selectedClip.id, 'spin')}
-                    className="px-3 py-2 rounded-lg bg-[#18181B] border border-white/[0.08] text-xs text-zinc-200"
+                    className="px-3 py-2 rounded-lg bg-[#18181B] border border-[#3A3A3A] text-xs text-[#DCDCDC]"
                   >
                     Spin
                   </button>
@@ -374,10 +374,10 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
                     <button
                       key={preset.id}
                       onClick={() => onApplyAnimationPreset(preset)}
-                      className="p-2 rounded-lg bg-[#161619] border border-white/[0.06] text-left"
+                      className="p-2 rounded-lg bg-[#1D1D1D] border border-[#353535] text-left"
                     >
-                      <p className="text-xs font-medium text-zinc-200 truncate">{preset.name}</p>
-                      <p className="text-[10px] text-zinc-500 truncate">{preset.category}</p>
+                      <p className="text-xs font-medium text-[#DCDCDC] truncate">{preset.name}</p>
+                      <p className="text-[10px] text-[#8A8A8A] truncate">{preset.category}</p>
                     </button>
                   ))}
                 </div>
@@ -390,10 +390,10 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
                   <button
                     key={lut.id}
                     onClick={() => selectedClip && onUpdateColorGrade(selectedClip.id, lut.settings)}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-[#161619] border border-white/[0.06] text-left"
+                    className="flex items-center gap-2 p-2 rounded-lg bg-[#1D1D1D] border border-[#353535] text-left"
                   >
                     <div className="w-6 h-6 rounded shrink-0" style={{ background: lut.previewGradient }} />
-                    <span className="text-xs font-medium text-zinc-200 truncate">{lut.name}</span>
+                    <span className="text-xs font-medium text-[#DCDCDC] truncate">{lut.name}</span>
                   </button>
                 ))}
               </div>
@@ -414,9 +414,9 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
                   { key: 'vignette', label: 'Vignette', min: 0, max: 100 },
                 ].map((s) => (
                   <div key={s.key} className="space-y-1">
-                    <div className="flex justify-between text-xs text-zinc-300">
+                    <div className="flex justify-between text-xs text-[#C6C6C6]">
                       <span>{s.label}</span>
-                      <span className="font-mono text-zinc-200 tabular-nums">
+                      <span className="font-mono text-[#DCDCDC] tabular-nums">
                         {(selectedClip.colorGrade as unknown as Record<string, number>)[s.key] || 0}
                       </span>
                     </div>
@@ -438,18 +438,18 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
             {activeDrawer === 'text' && (
               <div className="space-y-3">
                 {activeTextClip && activeTextClip.textConfig && (
-                  <div className="space-y-2 pb-2 border-b border-white/[0.06]">
+                  <div className="space-y-2 pb-2 border-b border-[#353535]">
                     <input
                       type="text"
                       value={activeTextClip.textConfig.text}
                       onChange={(e) => onUpdateTextConfig(activeTextClip.id, { text: e.target.value })}
-                      className="w-full bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2.5 py-1.5 text-xs text-white outline-none"
+                      className="w-full bg-[#1C1C1C] border border-[#3A3A3A] rounded-md px-2.5 py-1.5 text-xs text-white outline-none"
                     />
                     <div className="grid grid-cols-2 gap-2">
                       <select
                         value={activeTextClip.textConfig.fontFamily}
                         onChange={(e) => onUpdateTextConfig(activeTextClip.id, { fontFamily: e.target.value })}
-                        className="bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2 py-1.5 text-xs text-zinc-200 outline-none"
+                        className="bg-[#1C1C1C] border border-[#3A3A3A] rounded-md px-2 py-1.5 text-xs text-[#DCDCDC] outline-none"
                       >
                         {FONT_LIBRARY.map((f) => (
                           <option key={f.family} value={f.family}>
@@ -462,7 +462,7 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
                         onChange={(e) =>
                           onUpdateTextConfig(activeTextClip.id, { animation: e.target.value as TextAnimation })
                         }
-                        className="bg-[#0B0B0D] border border-white/[0.08] rounded-md px-2 py-1.5 text-xs text-zinc-200 outline-none"
+                        className="bg-[#1C1C1C] border border-[#3A3A3A] rounded-md px-2 py-1.5 text-xs text-[#DCDCDC] outline-none"
                       >
                         <option value="none">Static</option>
                         <option value="fade">Fade In</option>
@@ -493,7 +493,7 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
                           textConfig: t.textLayer as TextLayer,
                         })
                       }
-                      className="p-2.5 rounded-lg bg-[#161619] border border-white/[0.06] text-center text-xs font-medium text-zinc-200 truncate"
+                      className="p-2.5 rounded-lg bg-[#1D1D1D] border border-[#353535] text-center text-xs font-medium text-[#DCDCDC] truncate"
                       style={{ fontFamily: `"${t.textLayer.fontFamily}", sans-serif` }}
                     >
                       {t.label}
@@ -517,10 +517,10 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
                         shapeConfig: { ...el.config },
                       })
                     }
-                    className="p-2.5 rounded-lg bg-[#161619] border border-white/[0.06] text-left"
+                    className="p-2.5 rounded-lg bg-[#1D1D1D] border border-[#353535] text-left"
                   >
-                    <p className="text-xs font-medium text-zinc-200 truncate">{el.name}</p>
-                    <p className="text-[10px] text-zinc-500 truncate">{el.subtitle}</p>
+                    <p className="text-xs font-medium text-[#DCDCDC] truncate">{el.name}</p>
+                    <p className="text-[10px] text-[#8A8A8A] truncate">{el.subtitle}</p>
                   </button>
                 ))}
               </div>
@@ -531,11 +531,11 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => mobileFileInputRef.current?.click()}
-                  className="flex flex-col items-center justify-center gap-1.5 w-full py-4 px-3 rounded-lg border border-dashed border-white/[0.15] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-200 text-xs font-medium cursor-pointer"
+                  className="flex flex-col items-center justify-center gap-1.5 w-full py-4 px-3 rounded-lg border border-dashed border-white/[0.15] bg-white/[0.02] hover:bg-white/[0.05] text-[#DCDCDC] text-xs font-medium cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
                   <span>Import from Device</span>
-                  <span className="text-[10px] text-zinc-500 font-normal">
+                  <span className="text-[10px] text-[#8A8A8A] font-normal">
                     Photos, Videos & Audio
                   </span>
                 </button>
@@ -554,7 +554,7 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
               <button
                 onClick={onToggleBrush}
                 className={`w-full py-2.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 ${
-                  isBrushActive ? 'bg-white text-zinc-950' : 'bg-[#18181B] border border-white/[0.06] text-zinc-300'
+                  isBrushActive ? 'bg-white text-zinc-950' : 'bg-[#18181B] border border-[#353535] text-[#C6C6C6]'
                 }`}
               >
                 <Brush className="w-4 h-4" />
@@ -566,7 +566,7 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
       )}
 
       {/* Mobile Bottom Tab Bar */}
-      <nav className="h-14 bg-[#0B0B0D] border-t border-white/[0.06] flex items-center overflow-x-auto px-1 shrink-0 z-20">
+      <nav className="h-14 bg-[#1C1C1C] border-t border-[#353535] flex items-center overflow-x-auto px-1 shrink-0 z-20">
         {[
           { id: 'cut', label: 'Edit', icon: <Scissors className="w-4 h-4" /> },
           { id: 'animate', label: 'Animate', icon: <Wand2 className="w-4 h-4" /> },
@@ -581,7 +581,7 @@ export const KromaMobileView: React.FC<KromaMobileViewProps> = ({
             key={item.id}
             onClick={() => setActiveDrawer(activeDrawer === item.id ? 'none' : (item.id as typeof activeDrawer))}
             className={`flex-1 min-w-[54px] flex flex-col items-center justify-center py-1 gap-1 text-[10px] font-medium transition-colors ${
-              activeDrawer === item.id ? 'text-white' : 'text-zinc-500'
+              activeDrawer === item.id ? 'text-white' : 'text-[#8A8A8A]'
             }`}
           >
             {item.icon}

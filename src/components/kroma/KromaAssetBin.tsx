@@ -29,11 +29,11 @@ import {
   Music,
   PanelLeftClose,
   Shapes,
-  Sparkles,
   Wand2,
   Search,
   Play,
   Video,
+  Menu,
 } from 'lucide-react';
 
 export type RailTab = 'media' | 'text' | 'animate' | 'elements' | 'luts' | 'fx' | 'audio' | 'brush';
@@ -267,7 +267,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
     { id: 'animate', label: 'Animate', icon: <Play className="w-4 h-4" /> },
     { id: 'elements', label: 'Shapes', icon: <Shapes className="w-4 h-4" /> },
     { id: 'luts', label: 'Filters', icon: <Film className="w-4 h-4" /> },
-    { id: 'fx', label: 'Effects', icon: <Sparkles className="w-4 h-4" /> },
+    { id: 'fx', label: 'Effects', icon: <Wand2 className="w-4 h-4" /> },
     { id: 'audio', label: 'Audio', icon: <Music className="w-4 h-4" /> },
     { id: 'brush', label: 'Draw', icon: <Brush className="w-4 h-4" /> },
   ];
@@ -327,46 +327,49 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
   };
 
   return (
-    <div className="flex shrink-0 select-none h-full">
-      {/* Far-Left Vertical Icon Rail */}
-      <nav className="w-14 bg-[#0B0B0D] border-r border-white/[0.06] flex flex-col items-center py-2 gap-1 shrink-0 overflow-y-auto">
+    <div className="flex shrink-0 select-none h-full gap-[3px]">
+      {/* Far-Left Vertical Tool Rail */}
+      <nav className="w-[54px] bg-[#1C1C1C] border border-[#353535] flex flex-col items-center py-1.5 gap-[2px] shrink-0 overflow-y-auto">
         {railItems.map((item) => {
           const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
               onClick={() => handleRailClick(item.id)}
-              className={`w-11 py-2 rounded-lg flex flex-col items-center justify-center gap-1 transition-colors shrink-0 ${
+              className={`w-full py-2 flex flex-col items-center justify-center gap-1 transition-colors shrink-0 border-l-2 cursor-pointer ${
                 isActive
-                  ? 'bg-white/[0.1] text-white'
-                  : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]'
+                  ? 'bg-[#2A2A2A] border-[#1473E6] text-white'
+                  : 'border-transparent text-[#9E9E9E] hover:text-[#EBEBEB] hover:bg-[#252525]'
               }`}
               title={item.label}
             >
               {item.icon}
-              <span className="text-[10px] font-medium leading-none">{item.label}</span>
+              <span className="text-[9.5px] font-medium leading-none">{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* Expandable Library Drawer */}
+      {/* Docked Premiere Pro Project / Effects Bin Panel */}
       {activeTab && (
-        <aside className="w-72 bg-[#111113] border-r border-white/[0.06] flex flex-col shrink-0 overflow-hidden">
-          <div className="h-10 px-3.5 border-b border-white/[0.06] flex items-center justify-between shrink-0">
-            <span className="text-xs font-semibold text-zinc-200">
-              {activeTab === 'media' && 'Media & Backdrops'}
-              {activeTab === 'text' && `Titles & ${FONT_LIBRARY.length} Fonts`}
-              {activeTab === 'animate' && 'Motion & Animations'}
-              {activeTab === 'elements' && 'Shapes & Overlays'}
-              {activeTab === 'luts' && 'Color Looks (LUTs)'}
-              {activeTab === 'fx' && 'Optics & Effects'}
-              {activeTab === 'audio' && 'Audio & SFX'}
-              {activeTab === 'brush' && 'Freehand Draw'}
-            </span>
+        <aside className="w-[280px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 overflow-hidden">
+          <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
+            <div className="h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] bg-[#232323] text-[11.5px] font-medium text-[#EBEBEB]">
+              <span className="truncate">
+                {activeTab === 'media' && 'Project: Media'}
+                {activeTab === 'text' && `Graphics (${FONT_LIBRARY.length} fonts)`}
+                {activeTab === 'animate' && 'Motion Presets'}
+                {activeTab === 'elements' && 'Shapes'}
+                {activeTab === 'luts' && 'Color Looks'}
+                {activeTab === 'fx' && 'Video Effects'}
+                {activeTab === 'audio' && 'Audio Library'}
+                {activeTab === 'brush' && 'Draw Tool'}
+              </span>
+              <Menu className="w-3 h-3 text-[#7E7E7E] shrink-0" />
+            </div>
             <button
               onClick={() => setActiveTab(null)}
-              className="p-1 rounded text-zinc-500 hover:text-zinc-200 transition-colors"
+              className="p-0.5 rounded-[2px] text-[#8E8E8E] hover:text-white hover:bg-[#323232] transition-colors cursor-pointer"
               title="Collapse panel"
             >
               <PanelLeftClose className="w-3.5 h-3.5" />
@@ -388,15 +391,15 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className={`flex flex-col items-center justify-center gap-1.5 w-full py-3 px-3 rounded-lg border border-dashed transition-colors text-xs font-medium cursor-pointer ${
+                    className={`flex flex-col items-center justify-center gap-1.5 w-full py-3 px-3 rounded-[3px] border border-dashed transition-colors text-xs font-medium cursor-pointer ${
                       isDraggingFile
-                        ? 'border-white bg-white/[0.08] text-white'
-                        : 'border-white/[0.15] hover:border-white/35 bg-white/[0.02] hover:bg-white/[0.05] text-zinc-300 hover:text-white'
+                        ? 'border-white bg-[#2E2E2E] text-white'
+                        : 'border-[#4A4A4A] hover:border-[#626262] bg-[#1C1C1C] hover:bg-[#2E2E2E] text-[#C6C6C6] hover:text-white'
                     }`}
                   >
                     <Upload className="w-4 h-4" />
                     <span>{isPhotoMode ? 'Import Image' : 'Import from Device'}</span>
-                    <span className="text-[10px] text-zinc-500 font-normal">
+                    <span className="text-[10px] text-[#8A8A8A] font-normal">
                       {isPhotoMode
                         ? 'Images only (PNG, JPG, WebP)'
                         : 'Photos, Videos & Audio · or drag & drop'}
@@ -414,7 +417,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
 
                 {importedAssets.filter((a) => !isPhotoMode || a.kind === 'image').length > 0 && (
                   <div className="pt-1">
-                    <span className="text-[11px] font-medium text-zinc-400 block mb-2">
+                    <span className="text-[11px] font-medium text-[#9E9E9E] block mb-2">
                       Imported Files ({importedAssets.filter((a) => !isPhotoMode || a.kind === 'image').length})
                     </span>
                     <div className="grid grid-cols-2 gap-2">
@@ -423,7 +426,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                         .map((item) => (
                         <div
                           key={item.id}
-                          className="group relative rounded-lg overflow-hidden border border-white/[0.1] bg-[#18181B] text-left"
+                          className="group relative rounded-[3px] overflow-hidden border border-[#424242] bg-[#1D1D1D] text-left"
                         >
                           <div className="relative aspect-video w-full overflow-hidden bg-black flex items-center justify-center">
                             {item.kind === 'image' && (
@@ -433,9 +436,9 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                               <video src={item.url} muted className="w-full h-full object-cover" />
                             )}
                             {item.kind === 'audio' && (
-                              <Music className="w-5 h-5 text-zinc-400" />
+                              <Music className="w-5 h-5 text-[#9E9E9E]" />
                             )}
-                            <div className="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/75 text-[9px] font-mono text-zinc-300">
+                            <div className="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/75 text-[9px] font-mono text-[#C6C6C6]">
                               {item.kind === 'video' ? <Video className="w-3 h-3" /> : item.kind.toUpperCase()}
                             </div>
                             <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
@@ -451,7 +454,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                                       mediaUrl: item.url,
                                     })
                                   }
-                                  className="px-2 py-1 rounded bg-white text-zinc-950 text-[10px] font-semibold"
+                                  className="px-2 py-1 rounded bg-[#1473E6] text-white text-[10px] font-semibold"
                                 >
                                   + Audio
                                 </button>
@@ -468,7 +471,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                                         mediaUrl: item.url,
                                       })
                                     }
-                                    className="px-2 py-1 rounded bg-white text-zinc-950 text-[10px] font-semibold"
+                                    className="px-2 py-1 rounded bg-[#1473E6] text-white text-[10px] font-semibold"
                                   >
                                     + V1
                                   </button>
@@ -492,7 +495,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                             </div>
                           </div>
                           <div className="p-1.5">
-                            <p className="text-[11px] font-medium text-zinc-200 truncate">{item.title}</p>
+                            <p className="text-[11px] font-medium text-[#DCDCDC] truncate">{item.title}</p>
                           </div>
                         </div>
                       ))}
@@ -500,8 +503,8 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-white/[0.06]">
-                  <span className="text-[11px] font-medium text-zinc-500 block mb-2">
+                <div className="pt-2 border-t border-[#353535]">
+                  <span className="text-[11px] font-medium text-[#8A8A8A] block mb-2">
                     Gradient Backdrops
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -517,7 +520,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                             backdropConfig: { ...bg.config },
                           })
                         }
-                        className="rounded-lg overflow-hidden border border-white/[0.07] hover:border-white/30 bg-[#18181B] text-left transition-colors group"
+                        className="rounded-[3px] overflow-hidden border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] text-left transition-colors group"
                       >
                         <div
                           className="h-12 w-full"
@@ -528,8 +531,8 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                           }}
                         />
                         <div className="p-1.5 flex items-center justify-between gap-1">
-                          <p className="text-[11px] font-medium text-zinc-200 truncate">{bg.name}</p>
-                          <Plus className="w-3 h-3 text-zinc-500 group-hover:text-white shrink-0" />
+                          <p className="text-[11px] font-medium text-[#DCDCDC] truncate">{bg.name}</p>
+                          <Plus className="w-3 h-3 text-[#8A8A8A] group-hover:text-white shrink-0" />
                         </div>
                       </button>
                     ))}
@@ -541,19 +544,19 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
             {/* TEXT PRESETS + 102 FONT CATALOG */}
             {activeTab === 'text' && (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 p-0.5 bg-[#0B0B0D] rounded-md border border-white/[0.06] text-[11px] font-medium">
+                <div className="grid grid-cols-2 p-0.5 bg-[#1C1C1C] rounded-[2px] border border-[#353535] text-[11px] font-medium">
                   <button
                     onClick={() => setTextSubTab('presets')}
-                    className={`py-1 rounded-[4px] transition-colors ${
-                      textSubTab === 'presets' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+                    className={`py-1 rounded-[2px] transition-colors ${
+                      textSubTab === 'presets' ? 'bg-[#1473E6] text-white' : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
                     }`}
                   >
                     Templates ({TEXT_PRESETS.length})
                   </button>
                   <button
                     onClick={() => setTextSubTab('fonts')}
-                    className={`py-1 rounded-[4px] transition-colors ${
-                      textSubTab === 'fonts' ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-200'
+                    className={`py-1 rounded-[2px] transition-colors ${
+                      textSubTab === 'fonts' ? 'bg-[#1473E6] text-white' : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
                     }`}
                   >
                     Fonts ({FONT_LIBRARY.length})
@@ -598,14 +601,14 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                             },
                           })
                         }
-                        className="w-full p-2.5 rounded-lg border border-white/[0.07] hover:border-white/25 bg-[#161619] hover:bg-[#1C1C20] text-left transition-colors group"
+                        className="w-full p-2.5 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] hover:bg-[#2A2A2A] text-left transition-colors group"
                       >
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[11px] font-medium text-zinc-300">{preset.label}</span>
-                          <Plus className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white transition-colors" />
+                          <span className="text-[11px] font-medium text-[#C6C6C6]">{preset.label}</span>
+                          <Plus className="w-3.5 h-3.5 text-[#8A8A8A] group-hover:text-white transition-colors" />
                         </div>
                         <div
-                          className="py-1.5 px-2 rounded bg-[#0C0C0E] text-center truncate text-sm"
+                          className="py-1.5 px-2 rounded bg-[#161616] text-center truncate text-sm"
                           style={{
                             color: preset.textLayer.color,
                             fontFamily: `"${preset.textLayer.fontFamily}", sans-serif`,
@@ -619,14 +622,14 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0B0B0D] border border-white/[0.08]">
-                      <Search className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                    <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] bg-[#1C1C1C] border border-[#3A3A3A]">
+                      <Search className="w-3.5 h-3.5 text-[#8A8A8A] shrink-0" />
                       <input
                         type="text"
                         value={fontSearch}
                         onChange={(e) => setFontSearch(e.target.value)}
                         placeholder={`Search ${FONT_LIBRARY.length} fonts...`}
-                        className="w-full bg-transparent text-xs text-white placeholder-zinc-500 outline-none"
+                        className="w-full bg-transparent text-xs text-white placeholder-[#7A7A7A] outline-none"
                       />
                     </div>
 
@@ -637,8 +640,8 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                           onClick={() => setFontCategory(cat)}
                           className={`px-2 py-0.5 rounded text-[10px] transition-colors ${
                             fontCategory === cat
-                              ? 'bg-white text-zinc-950 font-semibold'
-                              : 'bg-[#18181B] text-zinc-400 hover:text-zinc-200'
+                              ? 'bg-[#1473E6] text-white font-semibold'
+                              : 'bg-[#1D1D1D] text-[#9E9E9E] hover:text-[#DCDCDC]'
                           }`}
                         >
                           {cat}
@@ -651,7 +654,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                         <button
                           key={font.family}
                           onClick={() => addTextWithFont(font.family, font.label)}
-                          className="w-full px-2.5 py-2 rounded-lg border border-white/[0.06] hover:border-white/25 bg-[#161619] hover:bg-[#1C1C20] flex items-center justify-between text-left transition-colors group"
+                          className="w-full px-2.5 py-2 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] hover:bg-[#2A2A2A] flex items-center justify-between text-left transition-colors group"
                         >
                           <div className="min-w-0">
                             <p
@@ -660,9 +663,9 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                             >
                               {font.label}
                             </p>
-                            <p className="text-[10px] text-zinc-500">{font.category}</p>
+                            <p className="text-[10px] text-[#8A8A8A]">{font.category}</p>
                           </div>
-                          <Plus className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white shrink-0 ml-2" />
+                          <Plus className="w-3.5 h-3.5 text-[#8A8A8A] group-hover:text-white shrink-0 ml-2" />
                         </button>
                       ))}
                     </div>
@@ -676,13 +679,13 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
               <div className="space-y-3">
                 <button
                   onClick={onInitCustomKeyframes}
-                  className="w-full py-2 px-3 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full py-2 px-3 rounded-[3px] bg-[#1473E6] hover:bg-[#0D66D0] text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Wand2 className="w-3.5 h-3.5" />
                   <span>Build Custom Keyframes</span>
                 </button>
 
-                <p className="text-[10.5px] text-zinc-500 leading-relaxed">
+                <p className="text-[10.5px] text-[#8A8A8A] leading-relaxed">
                   {selectedClip
                     ? `Click any motion preset to apply it to "${selectedClip.name}". Or edit custom keyframes in the Inspector.`
                     : 'Select any clip on the timeline to apply motion presets or animate keyframes.'}
@@ -695,8 +698,8 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                       onClick={() => setAnimCategory(cat)}
                       className={`px-2 py-0.5 rounded text-[10px] transition-colors ${
                         animCategory === cat
-                          ? 'bg-white text-zinc-950 font-semibold'
-                          : 'bg-[#18181B] text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-[#1473E6] text-white font-semibold'
+                          : 'bg-[#1D1D1D] text-[#9E9E9E] hover:text-[#DCDCDC]'
                       }`}
                     >
                       {cat === 'Saved' ? `Saved (${customAnimationPresets.length})` : cat}
@@ -706,9 +709,9 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
 
                 {animCategory === 'Saved' ? (
                   customAnimationPresets.length === 0 ? (
-                    <div className="p-4 rounded-lg border border-white/[0.06] bg-[#161619] text-center space-y-1.5">
-                      <p className="text-xs font-medium text-zinc-300">No saved animations yet</p>
-                      <p className="text-[10.5px] text-zinc-500">
+                    <div className="p-4 rounded-[3px] border border-[#353535] bg-[#1D1D1D] text-center space-y-1.5">
+                      <p className="text-xs font-medium text-[#C6C6C6]">No saved animations yet</p>
+                      <p className="text-[10.5px] text-[#8A8A8A]">
                         Build a keyframe animation in the Inspector Animate tab and click Save Preset.
                       </p>
                     </div>
@@ -717,21 +720,21 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                       {customAnimationPresets.map((preset) => (
                         <div
                           key={preset.id}
-                          className="w-full p-2.5 rounded-lg border border-white/[0.06] hover:border-white/25 bg-[#161619] flex items-center justify-between gap-2"
+                          className="w-full p-2.5 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] flex items-center justify-between gap-2"
                         >
                           <button
                             onClick={() => onApplyCustomAnimation(preset)}
                             className="flex-1 text-left min-w-0"
                           >
                             <p className="text-xs font-medium text-white truncate">{preset.name}</p>
-                            <p className="text-[10px] text-zinc-500">
+                            <p className="text-[10px] text-[#8A8A8A]">
                               {preset.frames.length} keyframes · {preset.easing}
                               {preset.loop ? ' · Loop' : ''}
                             </p>
                           </button>
                           <button
                             onClick={() => onDeleteCustomAnimation(preset.id)}
-                            className="p-1 text-zinc-500 hover:text-red-400 transition-colors"
+                            className="p-1 text-[#8A8A8A] hover:text-red-400 transition-colors"
                             title="Delete saved preset"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -746,15 +749,15 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                       <button
                         key={preset.id}
                         onClick={() => onApplyAnimationPreset(preset)}
-                        className="w-full p-2.5 rounded-lg border border-white/[0.06] hover:border-white/25 bg-[#161619] hover:bg-[#1C1C20] flex items-center justify-between text-left transition-colors group"
+                        className="w-full p-2.5 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] hover:bg-[#2A2A2A] flex items-center justify-between text-left transition-colors group"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-medium text-zinc-200 truncate">{preset.name}</p>
-                          <p className="text-[10px] text-zinc-500 truncate">
+                          <p className="text-xs font-medium text-[#DCDCDC] truncate">{preset.name}</p>
+                          <p className="text-[10px] text-[#8A8A8A] truncate">
                             {preset.category} · {preset.subtitle}
                           </p>
                         </div>
-                        <Plus className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white shrink-0 ml-2" />
+                        <Plus className="w-3.5 h-3.5 text-[#8A8A8A] group-hover:text-white shrink-0 ml-2" />
                       </button>
                     ))}
                   </div>
@@ -765,7 +768,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
             {/* SHAPES & GRAPHIC ELEMENTS */}
             {activeTab === 'elements' && (
               <div className="space-y-2">
-                <span className="text-[11px] font-medium text-zinc-500 block">
+                <span className="text-[11px] font-medium text-[#8A8A8A] block">
                   Vector Shapes & Frame Overlays
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -781,9 +784,9 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                           shapeConfig: { ...el.config },
                         })
                       }
-                      className="p-2.5 rounded-lg border border-white/[0.06] hover:border-white/30 bg-[#161619] hover:bg-[#1C1C20] text-left transition-colors group flex flex-col gap-1.5"
+                      className="p-2.5 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] hover:bg-[#2A2A2A] text-left transition-colors group flex flex-col gap-1.5"
                     >
-                      <div className="h-10 rounded bg-[#0C0C0E] flex items-center justify-center">
+                      <div className="h-10 rounded bg-[#161616] flex items-center justify-center">
                         <div
                           className="w-7 h-5"
                           style={{
@@ -800,8 +803,8 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                         />
                       </div>
                       <div className="flex items-center justify-between gap-1">
-                        <p className="text-[11px] font-medium text-zinc-200 truncate">{el.name}</p>
-                        <Plus className="w-3 h-3 text-zinc-500 group-hover:text-white shrink-0" />
+                        <p className="text-[11px] font-medium text-[#DCDCDC] truncate">{el.name}</p>
+                        <Plus className="w-3 h-3 text-[#8A8A8A] group-hover:text-white shrink-0" />
                       </div>
                     </button>
                   ))}
@@ -816,15 +819,15 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                   <button
                     key={lut.id}
                     onClick={() => onApplyLutToSelected(lut.id)}
-                    className="w-full flex items-center gap-2.5 p-2 rounded-lg border border-white/[0.06] hover:border-white/25 bg-[#161619] hover:bg-[#1C1C20] text-left transition-colors"
+                    className="w-full flex items-center gap-2.5 p-2 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] hover:bg-[#2A2A2A] text-left transition-colors"
                   >
                     <div
-                      className="w-7 h-7 rounded-md shrink-0 border border-white/10"
+                      className="w-7 h-7 rounded-[2px] shrink-0 border border-[#3E3E3E]"
                       style={{ background: lut.previewGradient }}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-zinc-200 truncate">{lut.name}</p>
-                      <p className="text-[10px] text-zinc-500 truncate">{lut.subtitle}</p>
+                      <p className="text-xs font-medium text-[#DCDCDC] truncate">{lut.name}</p>
+                      <p className="text-[10px] text-[#8A8A8A] truncate">{lut.subtitle}</p>
                     </div>
                   </button>
                 ))}
@@ -834,20 +837,20 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
             {/* OPTICAL EFFECTS */}
             {activeTab === 'fx' && (
               <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-zinc-500 block mb-1">
+                <span className="text-[11px] font-medium text-[#8A8A8A] block mb-1">
                   Instant Visual & Lens FX
                 </span>
                 {FX_PRESETS.map((fx) => (
                   <button
                     key={fx.id}
                     onClick={() => onApplyFxToSelected(fx.settings)}
-                    className="w-full flex items-center justify-between p-2.5 rounded-lg border border-white/[0.06] hover:border-white/25 bg-[#161619] hover:bg-[#1C1C20] text-left transition-colors group"
+                    className="w-full flex items-center justify-between p-2.5 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] hover:bg-[#2A2A2A] text-left transition-colors group"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-zinc-200 truncate">{fx.name}</p>
-                      <p className="text-[10px] text-zinc-500 truncate">{fx.subtitle}</p>
+                      <p className="text-xs font-medium text-[#DCDCDC] truncate">{fx.name}</p>
+                      <p className="text-[10px] text-[#8A8A8A] truncate">{fx.subtitle}</p>
                     </div>
-                    <Sparkles className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white shrink-0 ml-2" />
+                    <Plus className="w-3.5 h-3.5 text-[#8A8A8A] group-hover:text-white shrink-0 ml-2" />
                   </button>
                 ))}
               </div>
@@ -867,13 +870,13 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                         duration: aud.duration,
                       })
                     }
-                    className="w-full flex items-center justify-between p-2.5 rounded-lg border border-white/[0.06] hover:border-white/25 bg-[#161619] hover:bg-[#1C1C20] text-left transition-colors group"
+                    className="w-full flex items-center justify-between p-2.5 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] hover:bg-[#2A2A2A] text-left transition-colors group"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-zinc-200 truncate">{aud.title}</p>
-                      <p className="text-[10px] text-zinc-500">{aud.meta}</p>
+                      <p className="text-xs font-medium text-[#DCDCDC] truncate">{aud.title}</p>
+                      <p className="text-[10px] text-[#8A8A8A]">{aud.meta}</p>
                     </div>
-                    <Plus className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white shrink-0" />
+                    <Plus className="w-3.5 h-3.5 text-[#8A8A8A] group-hover:text-white shrink-0" />
                   </button>
                 ))}
               </div>
@@ -883,9 +886,9 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
             {activeTab === 'brush' && (
               <div className="space-y-4">
                 <div>
-                  <div className="flex justify-between text-xs text-zinc-300 mb-1.5">
+                  <div className="flex justify-between text-xs text-[#C6C6C6] mb-1.5">
                     <span>Stroke Size</span>
-                    <span className="font-mono text-zinc-400 tabular-nums">{brushSize}px</span>
+                    <span className="font-mono text-[#9E9E9E] tabular-nums">{brushSize}px</span>
                   </div>
                   <input
                     type="range"
@@ -898,16 +901,16 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                 </div>
 
                 <div>
-                  <span className="text-xs text-zinc-300 block mb-2">Color</span>
+                  <span className="text-xs text-[#C6C6C6] block mb-2">Color</span>
                   <div className="grid grid-cols-5 gap-2">
                     {paletteColors.map((color) => (
                       <button
                         key={color}
                         onClick={() => onChangeBrushColor(color)}
-                        className={`w-7 h-7 rounded-md border transition-transform ${
+                        className={`w-7 h-7 rounded-[2px] border transition-transform ${
                           brushColor.toLowerCase() === color.toLowerCase()
                             ? 'border-white scale-110 ring-1 ring-white/40'
-                            : 'border-white/10 hover:scale-105'
+                            : 'border-[#3E3E3E] hover:scale-105'
                         }`}
                         style={{ backgroundColor: color }}
                       />
@@ -918,7 +921,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                 {hasDrawingStrokes && (
                   <button
                     onClick={onClearDrawing}
-                    className="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg border border-red-500/25 hover:border-red-500/50 bg-red-500/10 text-red-400 text-xs font-medium transition-colors"
+                    className="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-[3px] border border-red-500/25 hover:border-red-500/50 bg-red-500/10 text-red-400 text-xs font-medium transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Clear Drawings</span>

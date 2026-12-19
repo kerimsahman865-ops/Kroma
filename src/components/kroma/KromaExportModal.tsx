@@ -190,95 +190,95 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50 select-none">
-      <div className="w-full max-w-md bg-[#111113] border border-white/[0.08] rounded-xl shadow-2xl overflow-hidden flex flex-col">
-        <div className="px-5 py-3.5 border-b border-white/[0.06] flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-white">Export Project</h3>
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50 select-none">
+      <div className="w-full max-w-md bg-[#232323] border border-[#424242] rounded-[3px] shadow-2xl overflow-hidden flex flex-col">
+        <div className="h-10 px-4 bg-[#1C1C1C] border-b border-[#353535] flex items-center justify-between">
+          <h3 className="text-[12.5px] font-semibold text-[#EBEBEB]">Export Settings</h3>
           <button
             onClick={onClose}
             disabled={isExporting}
-            className="p-1 rounded text-zinc-400 hover:text-white transition-colors"
+            className="p-1 rounded-[2px] text-[#9E9E9E] hover:text-white hover:bg-[#323232] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 space-y-3.5">
           {!isPhotoMode && (
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => setExportType('video')}
                 disabled={isExporting}
-                className={`p-3 rounded-lg border text-left transition-colors ${
+                className={`p-3 rounded-[3px] border text-left transition-colors cursor-pointer ${
                   exportType === 'video'
-                    ? 'border-white/30 bg-white/[0.08]'
-                    : 'border-white/[0.06] hover:border-white/15 bg-[#161619]'
+                    ? 'border-[#1473E6] bg-[#1473E6]/15'
+                    : 'border-[#383838] hover:border-[#525252] bg-[#1C1C1C]'
                 }`}
               >
-                <Video className={`w-4 h-4 mb-2 ${exportType === 'video' ? 'text-white' : 'text-zinc-500'}`} />
-                <div className="font-semibold text-xs text-white">Video Sequence</div>
-                <div className="text-[11px] text-zinc-400 mt-0.5">WebM ({duration.toFixed(1)}s)</div>
+                <Video className={`w-4 h-4 mb-1.5 ${exportType === 'video' ? 'text-[#378EF0]' : 'text-[#8C8C8C]'}`} />
+                <div className="font-medium text-[12px] text-[#EBEBEB]">Video Sequence</div>
+                <div className="text-[10.5px] text-[#9E9E9E] mt-0.5 font-mono">WebM ({duration.toFixed(1)}s)</div>
               </button>
 
               <button
                 onClick={() => setExportType('image')}
                 disabled={isExporting}
-                className={`p-3 rounded-lg border text-left transition-colors ${
+                className={`p-3 rounded-[3px] border text-left transition-colors cursor-pointer ${
                   exportType === 'image'
-                    ? 'border-white/30 bg-white/[0.08]'
-                    : 'border-white/[0.06] hover:border-white/15 bg-[#161619]'
+                    ? 'border-[#1473E6] bg-[#1473E6]/15'
+                    : 'border-[#383838] hover:border-[#525252] bg-[#1C1C1C]'
                 }`}
               >
-                <FileImage className={`w-4 h-4 mb-2 ${exportType === 'image' ? 'text-white' : 'text-zinc-500'}`} />
-                <div className="font-semibold text-xs text-white">Single Frame</div>
-                <div className="text-[11px] text-zinc-400 mt-0.5">PNG / JPEG</div>
+                <FileImage className={`w-4 h-4 mb-1.5 ${exportType === 'image' ? 'text-[#378EF0]' : 'text-[#8C8C8C]'}`} />
+                <div className="font-medium text-[12px] text-[#EBEBEB]">Single Frame</div>
+                <div className="text-[10.5px] text-[#9E9E9E] mt-0.5 font-mono">PNG / JPEG</div>
               </button>
             </div>
           )}
 
           {isPhotoMode && (
-            <div className="bg-[#0B0B0D] border border-white/[0.06] rounded-lg p-3 text-xs flex items-center justify-between">
-              <span className="text-zinc-400">Image Export ({aspectRatio})</span>
-              <span className="font-mono text-amber-400 uppercase">{imageFormat}</span>
+            <div className="bg-[#1C1C1C] border border-[#353535] rounded-[2px] p-2.5 text-[11.5px] flex items-center justify-between">
+              <span className="text-[#9E9E9E]">Image Export ({aspectRatio})</span>
+              <span className="font-mono text-[#378EF0] uppercase">{imageFormat}</span>
             </div>
           )}
 
           {exportType === 'video' && (
-            <div className="bg-[#0B0B0D] border border-white/[0.06] rounded-lg p-3 text-xs space-y-1.5">
+            <div className="bg-[#1C1C1C] border border-[#353535] rounded-[2px] p-3 text-[11.5px] space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-zinc-500">Format</span>
-                <span className="font-mono text-zinc-200">WebM VP9</span>
+                <span className="text-[#8E8E8E]">Format</span>
+                <span className="font-mono text-[#EBEBEB]">WebM VP9</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Aspect Ratio</span>
-                <span className="font-mono text-zinc-200">{aspectRatio}</span>
+                <span className="text-[#8E8E8E]">Aspect Ratio</span>
+                <span className="font-mono text-[#EBEBEB]">{aspectRatio}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Duration</span>
-                <span className="font-mono text-zinc-200">{duration.toFixed(1)}s · 30 fps</span>
+                <span className="text-[#8E8E8E]">Duration</span>
+                <span className="font-mono text-[#EBEBEB]">{duration.toFixed(1)}s · 30 fps</span>
               </div>
             </div>
           )}
 
           {exportType === 'image' && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div className="flex gap-2">
                 <button
                   onClick={() => setImageFormat('png')}
-                  className={`flex-1 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                  className={`flex-1 py-1.5 rounded-[3px] border text-[11.5px] font-medium transition-colors cursor-pointer ${
                     imageFormat === 'png'
-                      ? 'border-white/30 text-white bg-white/[0.08]'
-                      : 'border-white/[0.06] text-zinc-400 bg-[#161619]'
+                      ? 'border-[#1473E6] text-white bg-[#1473E6]/20'
+                      : 'border-[#3A3A3A] text-[#A8A8A8] bg-[#1C1C1C] hover:text-white'
                   }`}
                 >
                   PNG
                 </button>
                 <button
                   onClick={() => setImageFormat('jpeg')}
-                  className={`flex-1 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                  className={`flex-1 py-1.5 rounded-[3px] border text-[11.5px] font-medium transition-colors cursor-pointer ${
                     imageFormat === 'jpeg'
-                      ? 'border-white/30 text-white bg-white/[0.08]'
-                      : 'border-white/[0.06] text-zinc-400 bg-[#161619]'
+                      ? 'border-[#1473E6] text-white bg-[#1473E6]/20'
+                      : 'border-[#3A3A3A] text-[#A8A8A8] bg-[#1C1C1C] hover:text-white'
                   }`}
                 >
                   JPEG
@@ -286,13 +286,13 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
               </div>
 
               {imageFormat === 'png' && (
-                <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0B0B0D] border border-white/[0.06] cursor-pointer">
-                  <span className="text-xs text-zinc-300">Transparent background</span>
+                <label className="flex items-center justify-between px-3 py-2 rounded-[2px] bg-[#1C1C1C] border border-[#353535] cursor-pointer">
+                  <span className="text-[11.5px] text-[#D4D4D4]">Transparent background</span>
                   <input
                     type="checkbox"
                     checked={transparentPng}
                     onChange={(e) => setTransparentPng(e.target.checked)}
-                    className="accent-white w-3.5 h-3.5 cursor-pointer"
+                    className="accent-[#1473E6] w-3.5 h-3.5 cursor-pointer"
                   />
                 </label>
               )}
@@ -301,16 +301,16 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
 
           {isExporting && (
             <div className="space-y-1.5 py-1">
-              <div className="flex justify-between text-xs">
-                <span className="text-zinc-300 flex items-center gap-1.5">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+              <div className="flex justify-between text-[11.5px]">
+                <span className="text-[#EBEBEB] flex items-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1473E6]" />
                   Rendering export...
                 </span>
-                <span className="font-mono text-white tabular-nums">{exportProgress}%</span>
+                <span className="font-mono text-[#378EF0] tabular-nums">{exportProgress}%</span>
               </div>
-              <div className="w-full h-1.5 bg-white/[0.08] rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-[#353535] overflow-hidden">
                 <div
-                  className="h-full bg-white transition-all duration-100"
+                  className="h-full bg-[#1473E6] transition-all duration-100"
                   style={{ width: `${exportProgress}%` }}
                 />
               </div>
@@ -318,18 +318,18 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
           )}
 
           {isDone && (
-            <div className="flex items-center gap-2 p-2.5 bg-emerald-500/10 border border-emerald-500/25 rounded-lg text-emerald-400 text-xs font-medium">
+            <div className="flex items-center gap-2 p-2.5 bg-[#2A5847]/40 border border-[#3E7D65] rounded-[2px] text-[#9BE0C4] text-[11.5px] font-medium">
               <CheckCircle className="w-4 h-4 shrink-0" />
               <span>File downloaded successfully.</span>
             </div>
           )}
         </div>
 
-        <div className="px-5 py-3 bg-[#0B0B0D] border-t border-white/[0.06] flex justify-end gap-2">
+        <div className="px-4 py-2.5 bg-[#1C1C1C] border-t border-[#353535] flex justify-end gap-2">
           <button
             onClick={onClose}
             disabled={isExporting}
-            className="px-3.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white rounded-md transition-colors"
+            className="px-3 py-1 text-[11.5px] font-medium text-[#D4D4D4] hover:text-white bg-[#2C2C2C] hover:bg-[#383838] border border-[#424242] rounded-[3px] transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -337,7 +337,7 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
           <button
             onClick={exportType === 'video' ? handleExportVideo : handleExportImage}
             disabled={isExporting}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs rounded-md transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-1 bg-[#1473E6] hover:bg-[#0D66D0] text-white font-medium text-[11.5px] rounded-[3px] transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{exportType === 'video' ? 'Export Video' : 'Download Image'}</span>
