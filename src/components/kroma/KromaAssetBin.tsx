@@ -17,6 +17,7 @@ import {
   SHAPE_PRESETS,
   TEXT_PRESETS,
 } from '../../utils/kromaPresets';
+import { StudioAppId } from './KromaLauncherModal';
 import {
   Image,
   Type,
@@ -46,6 +47,7 @@ interface ImportedAsset {
 }
 
 interface KromaAssetBinProps {
+  activeApp?: StudioAppId;
   requestedTab?: RailTab | null;
   onClearRequestedTab?: () => void;
   onAddClip: (clip: Partial<KromaClip>) => void;
@@ -67,6 +69,7 @@ interface KromaAssetBinProps {
 }
 
 export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
+  activeApp = 'video',
   requestedTab,
   onClearRequestedTab,
   onAddClip,
@@ -86,6 +89,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
   hasDrawingStrokes,
   onChangeTool,
 }) => {
+  const isPhotoMode = activeApp === 'photo';
   const [activeTab, setActiveTab] = useState<RailTab | null>('media');
   const [textSubTab, setTextSubTab] = useState<'presets' | 'fonts'>('presets');
   const [fontCategory, setFontCategory] = useState<string>('All');
@@ -96,38 +100,17 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    if (isPhotoMode && (activeTab === 'audio' || activeTab === 'animate')) {
+      setActiveTab('media');
+    }
+  }, [isPhotoMode, activeTab]);
+
+  useEffect(() => {
     if (requestedTab) {
       setActiveTab(requestedTab);
       onClearRequestedTab?.();
     }
   }, [requestedTab, onClearRequestedTab]);
-
-  const sampleMedia = [
-    {
-      id: 'alpine',
-      title: 'Alpine Peaks',
-      meta: 'Landscape · 4K',
-      url: '/src/assets/images/sample_alpine_landscape_1797363312519.jpg',
-    },
-    {
-      id: 'street',
-      title: 'Urban Street',
-      meta: 'Architecture',
-      url: '/src/assets/images/sample_architecture_street_1797363315599.jpg',
-    },
-    {
-      id: 'portrait',
-      title: 'Studio Portrait',
-      meta: 'Portrait',
-      url: '/src/assets/images/sample_portrait_studio_1797363313532.jpg',
-    },
-    {
-      id: 'camera',
-      title: 'Cinema Lens',
-      meta: 'Close-up',
-      url: '/src/assets/images/sample_product_camera_1797363313827.jpg',
-    },
-  ];
 
   const audioSamples = [
     { id: 'amb-1', title: 'Ambient Soundscape', meta: '11.0s · Atmosphere', duration: 11.0 },
@@ -149,6 +132,11 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
       const isAudio =
         file.type.startsWith('audio/') ||
         /\.(mp3|wav|ogg|m4a|aac|flac)$/.test(lowerName);
+
+      // Kroma Photo strictly accepts image files only
+      if (isPhotoMode && (isVideo || isAudio)) {
+        return;
+      }
 
       const objectUrl = URL.createObjectURL(file);
       const clipName = file.name.replace(/\.[^/.]+$/, '').substring(0, 24) || 'Imported Media';
@@ -273,8 +261,8 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
     '#0EA5E9', '#3B82F6', '#8B5CF6', '#EC4899', '#18181B',
   ];
 
-  const railItems: { id: RailTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'media', label: 'Media', icon: <Image className="w-4 h-4" /> },
+  const allRailItems: { id: RailTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'media', label: isPhotoMode ? 'Images' : 'Media', icon: <Image className="w-4 h-4" /> },
     { id: 'text', label: 'Text', icon: <Type className="w-4 h-4" /> },
     { id: 'animate', label: 'Animate', icon: <Play className="w-4 h-4" /> },
     { id: 'elements', label: 'Shapes', icon: <Shapes className="w-4 h-4" /> },
@@ -283,6 +271,10 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
     { id: 'audio', label: 'Audio', icon: <Music className="w-4 h-4" /> },
     { id: 'brush', label: 'Draw', icon: <Brush className="w-4 h-4" /> },
   ];
+
+  const railItems = isPhotoMode
+    ? allRailItems.filter((item) => item.id !== 'audio' && item.id !== 'animate')
+    : allRailItems;
 
   const handleRailClick = (tab: RailTab) => {
     if (activeTab === tab) {
@@ -323,7 +315,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
       shadowBlur: 18,
       shadowColor: 'rgba(0,0,0,0.65)',
       textAlign: 'center',
-      animation: 'fade',
+      animation: 'none',
     };
     onAddClip({
       name: label,
@@ -403,28 +395,32 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                     }`}
                   >
                     <Upload className="w-4 h-4" />
-                    <span>Import from Device</span>
+                    <span>{isPhotoMode ? 'Import Image' : 'Import from Device'}</span>
                     <span className="text-[10px] text-zinc-500 font-normal">
-                      Photos, Videos & Audio · or drag & drop
+                      {isPhotoMode
+                        ? 'Images only (PNG, JPG, WebP)'
+                        : 'Photos, Videos & Audio · or drag & drop'}
                     </span>
                   </button>
                   <input
                     ref={fileInputRef}
                     type="file"
                     multiple
-                    accept="image/*,video/*,audio/*"
+                    accept={isPhotoMode ? 'image/*' : 'image/*,video/*,audio/*'}
                     onChange={handleFileUpload}
                     className="sr-only"
                   />
                 </div>
 
-                {importedAssets.length > 0 && (
+                {importedAssets.filter((a) => !isPhotoMode || a.kind === 'image').length > 0 && (
                   <div className="pt-1">
                     <span className="text-[11px] font-medium text-zinc-400 block mb-2">
-                      Imported Files ({importedAssets.length})
+                      Imported Files ({importedAssets.filter((a) => !isPhotoMode || a.kind === 'image').length})
                     </span>
                     <div className="grid grid-cols-2 gap-2">
-                      {importedAssets.map((item) => (
+                      {importedAssets
+                        .filter((a) => !isPhotoMode || a.kind === 'image')
+                        .map((item) => (
                         <div
                           key={item.id}
                           className="group relative rounded-lg overflow-hidden border border-white/[0.1] bg-[#18181B] text-left"
@@ -503,67 +499,6 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                     </div>
                   </div>
                 )}
-
-                <div className="pt-1">
-                  <span className="text-[11px] font-medium text-zinc-500 block mb-2">
-                    Studio Footage (V1 or V2)
-                  </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {sampleMedia.map((item) => (
-                      <div
-                        key={item.id}
-                        className="group relative rounded-lg overflow-hidden border border-white/[0.07] hover:border-white/30 bg-[#18181B] text-left transition-colors"
-                      >
-                        <div className="relative aspect-video w-full overflow-hidden">
-                          <img
-                            src={item.url}
-                            alt={item.title}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
-                            <button
-                              onClick={() =>
-                                onAddClip({
-                                  name: item.title,
-                                  kind: 'image',
-                                  trackId: 'v1',
-                                  duration: 5.0,
-                                  mediaUrl: item.url,
-                                })
-                              }
-                              className="px-1.5 py-0.5 rounded bg-white text-zinc-950 text-[10px] font-semibold"
-                              title="Add to main video track V1"
-                            >
-                              + V1
-                            </button>
-                            <button
-                              onClick={() =>
-                                onAddClip({
-                                  name: item.title,
-                                  kind: 'image',
-                                  trackId: 'v2',
-                                  duration: 4.5,
-                                  mediaUrl: item.url,
-                                })
-                              }
-                              className="px-1.5 py-0.5 rounded bg-zinc-800 text-white border border-white/20 text-[10px] font-semibold"
-                              title="Add as overlay on V2"
-                            >
-                              + V2
-                            </button>
-                          </div>
-                        </div>
-                        <div className="p-1.5">
-                          <p className="text-[11px] font-medium text-zinc-200 truncate">
-                            {item.title}
-                          </p>
-                          <p className="text-[10px] text-zinc-500 truncate">{item.meta}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
 
                 <div className="pt-2 border-t border-white/[0.06]">
                   <span className="text-[11px] font-medium text-zinc-500 block mb-2">
@@ -659,7 +594,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                               backgroundPadding: preset.textLayer.backgroundPadding || 12,
                               backgroundRadius: preset.textLayer.backgroundRadius || 6,
                               textAlign: preset.textLayer.textAlign || 'center',
-                              animation: preset.textLayer.animation || 'fade',
+                              animation: 'none',
                             },
                           })
                         }

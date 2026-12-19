@@ -21,10 +21,19 @@ import { KromaAssetBin, RailTab } from './KromaAssetBin';
 import { KromaCanvas } from './KromaCanvas';
 import { InspectorTab, KromaInspector } from './KromaInspector';
 import { KromaTimeline } from './KromaTimeline';
+import { KromaLayersPanel } from './KromaLayersPanel';
 import { KromaMobileView } from './KromaMobileView';
 import { KromaExportModal } from './KromaExportModal';
 import { KromaLauncherModal, StudioAppId } from './KromaLauncherModal';
+import { KromaProjectsScreen } from './KromaProjectsScreen';
 import { KromaCommandPalette, CommandItem } from './KromaCommandPalette';
+import {
+  KromaProject,
+  createNewProject,
+  loadAllProjects,
+  removeProject,
+  upsertProject,
+} from '../../utils/kromaProjects';
 import {
   Film,
   Scissors,
@@ -79,14 +88,14 @@ function loadCustomAnimations(): CustomAnimationPreset[] {
 export const KromaStudio: React.FC = () => {
   const [deviceMode, setDeviceMode] = useState<DeviceMode>(getDefaultDeviceMode);
 
-  const [projectTitle, setProjectTitle] = useState('Alpine Film');
+  const [projectTitle, setProjectTitle] = useState('Untitled Project');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [masterVolume, setMasterVolume] = useState<number>(0.5);
   const [activeTool, setActiveTool] = useState<ActiveTool>('select');
 
   const [clips, setClips] = useState<KromaClip[]>(INITIAL_CLIPS);
-  const [selectedClipId, setSelectedClipId] = useState<string | null>('clip-v1-alpine');
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
@@ -95,7 +104,12 @@ export const KromaStudio: React.FC = () => {
   const [brushSize, setBrushSize] = useState<number>(6);
 
   const initialApp = getInitialAppFromUrl();
-  const [showStandaloneLauncher, setShowStandaloneLauncher] = useState<boolean>(!initialApp);
+  const [activeApp, setActiveApp] = useState<StudioAppId>(initialApp || 'video');
+  const [screen, setScreen] = useState<'launcher' | 'projects' | 'editor'>(
+    initialApp && initialApp !== 'mobile' ? 'projects' : initialApp === 'mobile' ? 'editor' : 'launcher'
+  );
+  const [savedProjects, setSavedProjects] = useState<KromaProject[]>(loadAllProjects);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [showInspector, setShowInspector] = useState<boolean>(true);
   const [requestedInspectorTab, setRequestedInspectorTab] = useState<InspectorTab | null>(
     initialApp === 'effect' ? 'animate' : initialApp === 'photo' ? 'color' : null
@@ -147,8 +161,35 @@ export const KromaStudio: React.FC = () => {
   const lastTimeRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (activeApp === 'photo') {
+      kromaAudio.stop();
+      return;
+    }
     kromaAudio.syncTimeline(clips, currentTime, isPlaying, masterVolume);
-  }, [clips, currentTime, isPlaying, masterVolume]);
+  }, [activeApp, clips, currentTime, isPlaying, masterVolume]);
+
+  // Auto-save active project whenever edits happen inside the editor
+  useEffect(() => {
+    if (screen !== 'editor' || !activeProjectId || activeApp === 'mobile') return;
+    const timer = window.setTimeout(() => {
+      setSavedProjects((prev) => {
+        const existing = prev.find((p) => p.id === activeProjectId);
+        const now = Date.now();
+        const updated: KromaProject = {
+          id: activeProjectId,
+          appId: activeApp,
+          title: projectTitle.trim() || 'Untitled Project',
+          aspectRatio,
+          clips,
+          drawingStrokes,
+          createdAt: existing?.createdAt || now,
+          updatedAt: now,
+        };
+        return upsertProject(prev, updated);
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [screen, activeProjectId, activeApp, projectTitle, aspectRatio, clips, drawingStrokes]);
 
   useEffect(() => {
     let animId: number;
@@ -211,9 +252,11 @@ export const KromaStudio: React.FC = () => {
       }
 
       if (e.code === 'Space') {
+        if (activeApp === 'photo') return;
         e.preventDefault();
         togglePlay();
       } else if (e.code === 'KeyC') {
+        if (activeApp === 'photo') return;
         if (selectedClipId) {
           handleSplitClip(selectedClipId, currentTime);
         }
@@ -248,7 +291,7 @@ export const KromaStudio: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlay, selectedClipId, currentTime, sequenceDuration, historyIndex, history]);
+  }, [activeApp, togglePlay, selectedClipId, currentTime, sequenceDuration, historyIndex, history]);
 
   const getTargetClipId = useCallback((): string | null => {
     if (selectedClipId && clips.some((c) => c.id === selectedClipId)) {
@@ -548,6 +591,134 @@ export const KromaStudio: React.FC = () => {
         };
       })
     );
+  };
+
+  const handleMoveClip = (clipId: string, newStart: number) => {
+    setClips((prev) =>
+      prev.map((c) => {
+        if (c.id === clipId) return { ...c, start: newStart };
+        if (c.id === `${clipId}-audio`) return { ...c, start: newStart };
+        return c;
+      })
+    );
+  };
+
+  const handleTrimClip = (clipId: string, edge: 'left' | 'right', deltaSec: number) => {
+    setClips((prev) =>
+      prev.map((c) => {
+        if (c.id !== clipId && c.id !== `${clipId}-audio`) return c;
+        if (edge === 'left') {
+          const maxShift = c.duration - 0.4;
+          const clamped = Math.max(-c.start, Math.min(maxShift, deltaSec));
+          return {
+            ...c,
+            start: Number((c.start + clamped).toFixed(2)),
+            duration: Number((c.duration - clamped).toFixed(2)),
+            trimStart: Math.max(0, Number((c.trimStart + clamped).toFixed(2))),
+          };
+        }
+        return {
+          ...c,
+          duration: Math.max(0.4, Number((c.duration + deltaSec).toFixed(2))),
+        };
+      })
+    );
+  };
+
+  const handleToggleLayerHidden = (clipId: string) => {
+    setClips((prev) => {
+      const next = prev.map((c) => (c.id === clipId ? { ...c, hidden: !c.hidden } : c));
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleReorderLayer = (clipId: string, direction: 'up' | 'down') => {
+    const trackWeight: Record<string, number> = { v1: 100, v2: 200, text: 300, audio: 0 };
+    setClips((prev) => {
+      const visual = prev
+        .filter((c) => c.kind !== 'audio' && c.kind !== 'video')
+        .sort((a, b) => {
+          const wa = typeof a.zIndex === 'number' ? a.zIndex : trackWeight[a.trackId] ?? 100;
+          const wb = typeof b.zIndex === 'number' ? b.zIndex : trackWeight[b.trackId] ?? 100;
+          return wa - wb;
+        });
+
+      const idx = visual.findIndex((c) => c.id === clipId);
+      if (idx === -1) return prev;
+      const targetIdx = direction === 'up' ? idx + 1 : idx - 1;
+      if (targetIdx < 0 || targetIdx >= visual.length) return prev;
+
+      const reordered = [...visual];
+      const [moved] = reordered.splice(idx, 1);
+      reordered.splice(targetIdx, 0, moved);
+
+      const zMap = new Map<string, number>();
+      reordered.forEach((c, i) => zMap.set(c.id, (i + 1) * 10));
+
+      const next = prev.map((c) => (zMap.has(c.id) ? { ...c, zIndex: zMap.get(c.id) } : c));
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleAddPhotoFiles = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    Array.from(files).forEach((file) => {
+      if (!file.type.startsWith('image/')) return;
+      const objectUrl = URL.createObjectURL(file);
+      const clipName = file.name.replace(/\.[^/.]+$/, '').substring(0, 24) || 'Photo Layer';
+      handleAddClip({
+        name: clipName,
+        kind: 'image',
+        trackId: 'v2',
+        duration: 12.0,
+        mediaUrl: objectUrl,
+      });
+    });
+  };
+
+  const handleAddQuickPhotoLayer = (kind: 'text' | 'shape') => {
+    if (kind === 'text') {
+      handleAddClip({
+        name: 'Text Layer',
+        kind: 'text',
+        trackId: 'text',
+        duration: 12.0,
+        textConfig: {
+          text: 'TITLE',
+          fontFamily: 'Plus Jakarta Sans',
+          fontSize: 72,
+          fontWeight: '700',
+          color: '#FFFFFF',
+          strokeColor: '#000000',
+          strokeWidth: 0,
+          glow: 0,
+          glowColor: '#000000',
+          shadowBlur: 18,
+          shadowColor: 'rgba(0,0,0,0.65)',
+          textAlign: 'center',
+          animation: 'none',
+        },
+      });
+    } else {
+      handleAddClip({
+        name: 'Accent Shape',
+        kind: 'shape',
+        trackId: 'v2',
+        duration: 12.0,
+        shapeConfig: {
+          shape: 'rounded_card',
+          width: 420,
+          height: 220,
+          fillColor: '#FFFFFF',
+          fillOpacity: 0.14,
+          strokeColor: '#FFFFFF',
+          strokeWidth: 2,
+          cornerRadius: 24,
+        },
+      });
+    }
   };
 
   const handleApplyLutToSelected = (lutId: string) => {
@@ -867,8 +1038,10 @@ export const KromaStudio: React.FC = () => {
     }
   };
 
-  const handleLaunchApp = (appId: StudioAppId) => {
-    setShowStandaloneLauncher(false);
+  const configureWorkspaceForApp = (appId: StudioAppId) => {
+    setActiveApp(appId);
+    setIsPlaying(false);
+    kromaAudio.stop();
     if (appId === 'mobile') {
       setDeviceMode('mobile');
       localStorage.setItem('kroma_device_mode', 'mobile');
@@ -878,7 +1051,7 @@ export const KromaStudio: React.FC = () => {
     localStorage.setItem('kroma_device_mode', 'pc');
     setShowInspector(true);
     if (appId === 'photo') {
-      setRequestedRailTab('luts');
+      setRequestedRailTab('media');
       setRequestedInspectorTab('color');
     } else if (appId === 'effect') {
       setRequestedRailTab('fx');
@@ -886,6 +1059,54 @@ export const KromaStudio: React.FC = () => {
     } else {
       setRequestedRailTab('media');
       setRequestedInspectorTab('color');
+    }
+  };
+
+  const handleLaunchApp = (appId: StudioAppId) => {
+    setIsLauncherOpen(false);
+    configureWorkspaceForApp(appId);
+    if (appId === 'mobile') {
+      setScreen('editor');
+      return;
+    }
+    // Always open the Projects Screen for Kroma Video, Effects, and Photo
+    setScreen('projects');
+  };
+
+  const handleAddProject = (appId: Exclude<StudioAppId, 'mobile'>) => {
+    const newProj = createNewProject(appId, 'Untitled Project');
+    setSavedProjects((prev) => upsertProject(prev, newProj));
+    setActiveProjectId(newProj.id);
+    setProjectTitle(newProj.title);
+    setAspectRatio(newProj.aspectRatio);
+    setClips([]);
+    setDrawingStrokes([]);
+    setHistory([[]]);
+    setHistoryIndex(0);
+    setSelectedClipId(null);
+    setCurrentTime(0);
+    configureWorkspaceForApp(appId);
+    setScreen('editor');
+  };
+
+  const handleOpenProject = (project: KromaProject) => {
+    setActiveProjectId(project.id);
+    setProjectTitle(project.title);
+    setAspectRatio(project.aspectRatio);
+    setClips(project.clips);
+    setDrawingStrokes(project.drawingStrokes || []);
+    setHistory([project.clips]);
+    setHistoryIndex(0);
+    setSelectedClipId(project.clips.find((c) => c.kind !== 'audio')?.id || null);
+    setCurrentTime(0);
+    configureWorkspaceForApp(project.appId);
+    setScreen('editor');
+  };
+
+  const handleDeleteProject = (projectId: string) => {
+    setSavedProjects((prev) => removeProject(prev, projectId));
+    if (activeProjectId === projectId) {
+      setActiveProjectId(null);
     }
   };
 
@@ -912,7 +1133,12 @@ export const KromaStudio: React.FC = () => {
     }
   };
 
-  const selectedClip = clips.find((c) => c.id === selectedClipId) || null;
+  const visibleClips =
+    activeApp === 'photo'
+      ? clips.filter((c) => c.kind !== 'audio' && c.kind !== 'video')
+      : clips;
+
+  const selectedClip = visibleClips.find((c) => c.id === selectedClipId) || null;
 
   const commandItems: CommandItem[] = [
     {
@@ -1027,13 +1253,26 @@ export const KromaStudio: React.FC = () => {
     },
   ];
 
-  if (showStandaloneLauncher) {
+  if (screen === 'launcher') {
     return (
       <KromaLauncherModal
         isOpen={true}
         standalone={true}
-        onClose={() => setShowStandaloneLauncher(false)}
+        onClose={() => setScreen('projects')}
         onLaunchApp={handleLaunchApp}
+      />
+    );
+  }
+
+  if (screen === 'projects' && activeApp !== 'mobile') {
+    return (
+      <KromaProjectsScreen
+        appId={activeApp}
+        projects={savedProjects}
+        onBackToHome={() => setScreen('launcher')}
+        onAddProject={() => handleAddProject(activeApp)}
+        onOpenProject={handleOpenProject}
+        onDeleteProject={handleDeleteProject}
       />
     );
   }
@@ -1047,10 +1286,11 @@ export const KromaStudio: React.FC = () => {
       />
 
       <KromaExportModal
+        activeApp={activeApp}
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
         aspectRatio={aspectRatio}
-        clips={clips}
+        clips={visibleClips}
         duration={sequenceDuration}
         drawingStrokes={drawingStrokes}
       />
@@ -1095,6 +1335,7 @@ export const KromaStudio: React.FC = () => {
       ) : (
         <div className="flex-1 flex flex-col h-full overflow-hidden">
           <KromaHeader
+            activeApp={activeApp}
             projectTitle={projectTitle}
             onUpdateTitle={setProjectTitle}
             aspectRatio={aspectRatio}
@@ -1110,6 +1351,27 @@ export const KromaStudio: React.FC = () => {
             canRedo={historyIndex < history.length - 1}
             onOpenExport={() => setIsExportOpen(true)}
             onOpenLauncher={() => setIsLauncherOpen(true)}
+            onOpenProjects={() => {
+              if (activeProjectId && activeApp !== 'mobile') {
+                setSavedProjects((prev) => {
+                  const existing = prev.find((p) => p.id === activeProjectId);
+                  const now = Date.now();
+                  return upsertProject(prev, {
+                    id: activeProjectId,
+                    appId: activeApp,
+                    title: projectTitle.trim() || 'Untitled Project',
+                    aspectRatio,
+                    clips,
+                    drawingStrokes,
+                    createdAt: existing?.createdAt || now,
+                    updatedAt: now,
+                  });
+                });
+              }
+              setIsPlaying(false);
+              kromaAudio.stop();
+              setScreen('projects');
+            }}
             onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
             showInspector={showInspector}
             onToggleInspector={() => setShowInspector((s) => !s)}
@@ -1119,6 +1381,7 @@ export const KromaStudio: React.FC = () => {
 
           <div className="flex-1 flex min-h-0 overflow-hidden">
             <KromaAssetBin
+              activeApp={activeApp}
               requestedTab={requestedRailTab}
               onClearRequestedTab={() => setRequestedRailTab(null)}
               onAddClip={handleAddClip}
@@ -1140,13 +1403,14 @@ export const KromaStudio: React.FC = () => {
             />
 
             <KromaCanvas
+              activeApp={activeApp}
               aspectRatio={aspectRatio}
               zoomLevel={zoomLevel}
               onChangeZoom={setZoomLevel}
-              clips={clips}
+              clips={visibleClips}
               currentTime={currentTime}
               duration={sequenceDuration}
-              isPlaying={isPlaying}
+              isPlaying={activeApp === 'photo' ? false : isPlaying}
               onTogglePlay={togglePlay}
               onSeek={setCurrentTime}
               selectedClipId={selectedClipId}
@@ -1180,19 +1444,38 @@ export const KromaStudio: React.FC = () => {
             )}
           </div>
 
-          <KromaTimeline
-            clips={clips}
-            currentTime={currentTime}
-            duration={sequenceDuration}
-            isPlaying={isPlaying}
-            onSeek={setCurrentTime}
-            selectedClipId={selectedClipId}
-            onSelectClip={setSelectedClipId}
-            onSplitClip={handleSplitClip}
-            onDuplicateClip={handleDuplicateClip}
-            onDeleteClip={handleDeleteClip}
-            onSetClipSpeed={handleSetClipSpeed}
-          />
+          {activeApp === 'photo' ? (
+            <KromaLayersPanel
+              clips={visibleClips}
+              selectedClipId={selectedClipId}
+              onSelectClip={(id) => setSelectedClipId(id)}
+              onToggleHidden={handleToggleLayerHidden}
+              onReorderLayer={handleReorderLayer}
+              onDuplicateClip={handleDuplicateClip}
+              onDeleteClip={handleDeleteClip}
+              onUpdateTransform={handleUpdateTransform}
+              onAddImageFile={handleAddPhotoFiles}
+              onAddQuickLayer={handleAddQuickPhotoLayer}
+            />
+          ) : (
+            <KromaTimeline
+              activeApp={activeApp}
+              clips={clips}
+              currentTime={currentTime}
+              duration={sequenceDuration}
+              isPlaying={isPlaying}
+              onSeek={setCurrentTime}
+              selectedClipId={selectedClipId}
+              onSelectClip={setSelectedClipId}
+              onSplitClip={handleSplitClip}
+              onDuplicateClip={handleDuplicateClip}
+              onDeleteClip={handleDeleteClip}
+              onSetClipSpeed={handleSetClipSpeed}
+              onMoveClip={handleMoveClip}
+              onTrimClip={handleTrimClip}
+              onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+            />
+          )}
         </div>
       )}
     </div>

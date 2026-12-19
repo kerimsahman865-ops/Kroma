@@ -1,6 +1,7 @@
 import React from 'react';
 import { AspectRatio, DeviceMode } from '../../types/kroma';
 import { ASPECT_RATIOS } from '../../utils/kromaPresets';
+import { StudioAppId } from './KromaLauncherModal';
 import {
   Download,
   RotateCcw,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 interface KromaHeaderProps {
+  activeApp?: StudioAppId;
   projectTitle: string;
   onUpdateTitle: (title: string) => void;
   aspectRatio: AspectRatio;
@@ -27,6 +29,7 @@ interface KromaHeaderProps {
   canRedo: boolean;
   onOpenExport: () => void;
   onOpenLauncher: () => void;
+  onOpenProjects?: () => void;
   onOpenCommandPalette: () => void;
   showInspector: boolean;
   onToggleInspector: () => void;
@@ -35,6 +38,7 @@ interface KromaHeaderProps {
 }
 
 export const KromaHeader: React.FC<KromaHeaderProps> = ({
+  activeApp = 'video',
   projectTitle,
   onUpdateTitle,
   aspectRatio,
@@ -47,6 +51,7 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
   canRedo,
   onOpenExport,
   onOpenLauncher,
+  onOpenProjects,
   onOpenCommandPalette,
   showInspector,
   onToggleInspector,
@@ -59,9 +64,9 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
-          onClick={onOpenLauncher}
-          className="flex items-center gap-2 shrink-0 pl-1 pr-1.5 py-1 rounded-md hover:bg-white/[0.05] transition-colors"
-          title="Back to Kroma Launcher"
+          onClick={onOpenProjects || onOpenLauncher}
+          className="flex items-center gap-2 shrink-0 pl-1 pr-1.5 py-1 rounded-md hover:bg-white/[0.05] transition-colors cursor-pointer"
+          title="Back to Projects"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-white shrink-0">
             <rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor" strokeWidth="1.75" />
@@ -69,6 +74,17 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
           </svg>
           <span className="font-semibold tracking-tight text-zinc-100 text-[13px] whitespace-nowrap">
             Kroma
+          </span>
+          <span
+            className={`text-[11px] font-medium whitespace-nowrap ${
+              activeApp === 'effect'
+                ? 'text-violet-400'
+                : activeApp === 'photo'
+                ? 'text-amber-400'
+                : 'text-sky-400'
+            }`}
+          >
+            {activeApp === 'effect' ? 'Effects' : activeApp === 'photo' ? 'Photo' : 'Video'}
           </span>
         </button>
 
@@ -131,29 +147,31 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
 
       {/* Right: Master Audio, Command Palette, Device Mode, Inspector & Export */}
       <div className="flex items-center gap-2 shrink-0">
-        <div className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-white/[0.04] transition-colors">
-          <button
-            onClick={() => onChangeMasterVolume(masterVolume > 0 ? 0 : 0.5)}
-            className="text-zinc-400 hover:text-white transition-colors"
-            title={masterVolume > 0 ? 'Mute audio' : 'Unmute audio'}
-          >
-            {masterVolume > 0 ? (
-              <Volume2 className="w-3.5 h-3.5" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 text-zinc-600" />
-            )}
-          </button>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={masterVolume}
-            onChange={(e) => onChangeMasterVolume(Number(e.target.value))}
-            className="kroma-slider w-14"
-            title={`Master volume: ${Math.round(masterVolume * 100)}%`}
-          />
-        </div>
+        {activeApp !== 'photo' && (
+          <div className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-white/[0.04] transition-colors">
+            <button
+              onClick={() => onChangeMasterVolume(masterVolume > 0 ? 0 : 0.5)}
+              className="text-zinc-400 hover:text-white transition-colors"
+              title={masterVolume > 0 ? 'Mute audio' : 'Unmute audio'}
+            >
+              {masterVolume > 0 ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-zinc-600" />
+              )}
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={masterVolume}
+              onChange={(e) => onChangeMasterVolume(Number(e.target.value))}
+              className="kroma-slider w-14"
+              title={`Master volume: ${Math.round(masterVolume * 100)}%`}
+            />
+          </div>
+        )}
 
         <button
           onClick={onOpenLauncher}

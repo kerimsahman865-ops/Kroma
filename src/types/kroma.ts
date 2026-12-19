@@ -217,6 +217,8 @@ export interface KromaClip {
   keyframes?: Keyframe[];
   easing?: EasingType;
   animationLoop?: boolean;
+  hidden?: boolean;
+  zIndex?: number;
 }
 
 export type FontCategory =

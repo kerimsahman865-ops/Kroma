@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AspectRatio, DrawingStroke, KromaClip } from '../../types/kroma';
 import { exportSnapshot, renderKromaFrame } from '../../utils/kromaEngine';
+import { StudioAppId } from './KromaLauncherModal';
 import {
   Download,
   X,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 
 interface KromaExportModalProps {
+  activeApp?: StudioAppId;
   isOpen: boolean;
   onClose: () => void;
   aspectRatio: AspectRatio;
@@ -20,6 +22,7 @@ interface KromaExportModalProps {
 }
 
 export const KromaExportModal: React.FC<KromaExportModalProps> = ({
+  activeApp = 'video',
   isOpen,
   onClose,
   aspectRatio,
@@ -27,11 +30,20 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
   duration,
   drawingStrokes,
 }) => {
-  const [exportType, setExportType] = useState<'image' | 'video'>('video');
+  const isPhotoMode = activeApp === 'photo';
+  const [exportType, setExportType] = useState<'image' | 'video'>(isPhotoMode ? 'image' : 'video');
   const [imageFormat, setImageFormat] = useState<'png' | 'jpeg'>('png');
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [isDone, setIsDone] = useState(false);
+
+  useEffect(() => {
+    if (isPhotoMode) {
+      setExportType('image');
+    } else if (isOpen) {
+      setExportType('video');
+    }
+  }, [isPhotoMode, isOpen]);
 
   if (!isOpen) return null;
 
@@ -142,35 +154,44 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4">
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              onClick={() => setExportType('video')}
-              disabled={isExporting}
-              className={`p-3 rounded-lg border text-left transition-colors ${
-                exportType === 'video'
-                  ? 'border-white/30 bg-white/[0.08]'
-                  : 'border-white/[0.06] hover:border-white/15 bg-[#161619]'
-              }`}
-            >
-              <Video className={`w-4 h-4 mb-2 ${exportType === 'video' ? 'text-white' : 'text-zinc-500'}`} />
-              <div className="font-semibold text-xs text-white">Video Sequence</div>
-              <div className="text-[11px] text-zinc-400 mt-0.5">WebM ({duration.toFixed(1)}s)</div>
-            </button>
+          {!isPhotoMode && (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                onClick={() => setExportType('video')}
+                disabled={isExporting}
+                className={`p-3 rounded-lg border text-left transition-colors ${
+                  exportType === 'video'
+                    ? 'border-white/30 bg-white/[0.08]'
+                    : 'border-white/[0.06] hover:border-white/15 bg-[#161619]'
+                }`}
+              >
+                <Video className={`w-4 h-4 mb-2 ${exportType === 'video' ? 'text-white' : 'text-zinc-500'}`} />
+                <div className="font-semibold text-xs text-white">Video Sequence</div>
+                <div className="text-[11px] text-zinc-400 mt-0.5">WebM ({duration.toFixed(1)}s)</div>
+              </button>
 
-            <button
-              onClick={() => setExportType('image')}
-              disabled={isExporting}
-              className={`p-3 rounded-lg border text-left transition-colors ${
-                exportType === 'image'
-                  ? 'border-white/30 bg-white/[0.08]'
-                  : 'border-white/[0.06] hover:border-white/15 bg-[#161619]'
-              }`}
-            >
-              <FileImage className={`w-4 h-4 mb-2 ${exportType === 'image' ? 'text-white' : 'text-zinc-500'}`} />
-              <div className="font-semibold text-xs text-white">Single Frame</div>
-              <div className="text-[11px] text-zinc-400 mt-0.5">PNG / JPEG</div>
-            </button>
-          </div>
+              <button
+                onClick={() => setExportType('image')}
+                disabled={isExporting}
+                className={`p-3 rounded-lg border text-left transition-colors ${
+                  exportType === 'image'
+                    ? 'border-white/30 bg-white/[0.08]'
+                    : 'border-white/[0.06] hover:border-white/15 bg-[#161619]'
+                }`}
+              >
+                <FileImage className={`w-4 h-4 mb-2 ${exportType === 'image' ? 'text-white' : 'text-zinc-500'}`} />
+                <div className="font-semibold text-xs text-white">Single Frame</div>
+                <div className="text-[11px] text-zinc-400 mt-0.5">PNG / JPEG</div>
+              </button>
+            </div>
+          )}
+
+          {isPhotoMode && (
+            <div className="bg-[#0B0B0D] border border-white/[0.06] rounded-lg p-3 text-xs flex items-center justify-between">
+              <span className="text-zinc-400">Image Export ({aspectRatio})</span>
+              <span className="font-mono text-amber-400 uppercase">{imageFormat}</span>
+            </div>
+          )}
 
           {exportType === 'video' && (
             <div className="bg-[#0B0B0D] border border-white/[0.06] rounded-lg p-3 text-xs space-y-1.5">

@@ -332,11 +332,15 @@ export function renderKromaFrame(
 
   const activeClips = clips
     .filter((clip) => {
-      if (clip.trackId === 'audio') return false;
+      if (clip.trackId === 'audio' || clip.hidden) return false;
       const end = clip.start + clip.duration;
       return currentTime >= clip.start && currentTime <= end;
     })
-    .sort((a, b) => (trackWeights[a.trackId] || 1) - (trackWeights[b.trackId] || 1));
+    .sort((a, b) => {
+      const wa = typeof a.zIndex === 'number' ? a.zIndex : (trackWeights[a.trackId] || 1) * 100;
+      const wb = typeof b.zIndex === 'number' ? b.zIndex : (trackWeights[b.trackId] || 1) * 100;
+      return wa - wb;
+    });
 
   for (const clip of activeClips) {
     const clipLocalTime = Math.max(0, currentTime - clip.start);
