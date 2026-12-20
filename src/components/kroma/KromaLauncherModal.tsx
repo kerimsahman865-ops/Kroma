@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import kromaIconUrl from '../../assets/kroma-icon.png';
+import { APP_VERSION } from '../../version';
 import {
   ArrowUpRight,
   Check,
@@ -487,8 +488,8 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
           <div className="p-3 border-t border-[#2E2E2E] space-y-2">
             {renderDesktopDownload(true)}
             <div className="text-[10px] font-mono text-[#7E7E7E] flex items-center justify-between px-0.5">
-              <span>INSTALLED</span>
-              <span>{installedCount} / {STUDIO_APPS.length}</span>
+              <span>v{APP_VERSION}</span>
+              <span>{installedCount} / {STUDIO_APPS.length} READY</span>
             </div>
           </div>
         </aside>

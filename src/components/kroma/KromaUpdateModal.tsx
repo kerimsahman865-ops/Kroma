@@ -28,29 +28,59 @@ export const KromaUpdateModal: React.FC = () => {
       host === 'localhost';
     if (isPreviewHost && !isElectron) return;
 
+    const RAW_VERSION_URL =
+      'https://raw.githubusercontent.com/kerimsahman865-ops/Kroma/main/public/version.json';
+
     let cancelled = false;
 
-    const checkForUpdate = async () => {
+    const fetchVersionFrom = async (baseUrl: string): Promise<RemoteVersionInfo | null> => {
       try {
-        const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, {
+        const res = await fetch(`${baseUrl}?t=${Date.now()}`, {
           cache: 'no-store',
         });
-        if (!res.ok) return;
+        if (!res.ok) return null;
         const data = (await res.json()) as RemoteVersionInfo;
-        if (!data || typeof data.version !== 'string') return;
-        if (!cancelled && compareSemver(data.version, APP_VERSION) > 0) {
-          setUpdateInfo(data);
-        }
+        if (!data || typeof data.version !== 'string') return null;
+        return data;
       } catch {
-        // Offline or unreachable — never block the user
+        return null;
+      }
+    };
+
+    const checkForUpdate = async () => {
+      const [pagesInfo, rawInfo] = await Promise.all([
+        fetchVersionFrom(REMOTE_VERSION_URL),
+        fetchVersionFrom(RAW_VERSION_URL),
+      ]);
+      const candidates = [pagesInfo, rawInfo].filter(
+        (info): info is RemoteVersionInfo => info !== null
+      );
+      if (candidates.length === 0) return;
+
+      const latest = candidates.reduce((best, curr) =>
+        compareSemver(curr.version, best.version) > 0 ? curr : best
+      );
+
+      if (!cancelled && compareSemver(latest.version, APP_VERSION) > 0) {
+        setUpdateInfo(latest);
+      }
+    };
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        checkForUpdate();
       }
     };
 
     checkForUpdate();
-    // Re-check periodically while open
-    const interval = window.setInterval(checkForUpdate, 1000 * 60 * 15);
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    // Re-check every minute while open
+    const interval = window.setInterval(checkForUpdate, 1000 * 60);
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
       window.clearInterval(interval);
     };
   }, [isElectron]);
