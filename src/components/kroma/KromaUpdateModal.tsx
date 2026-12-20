@@ -11,6 +11,9 @@ import {
 export const KromaUpdateModal: React.FC = () => {
   const [updateInfo, setUpdateInfo] = useState<RemoteVersionInfo | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [progressPct, setProgressPct] = useState(0);
+  const [phase, setPhase] = useState<'idle' | 'downloading' | 'installing' | 'error'>('idle');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isElectron =
     typeof navigator !== 'undefined' &&
@@ -133,25 +136,68 @@ export const KromaUpdateModal: React.FC = () => {
 
   if (!updateInfo) return null;
 
-  const handleUpdateNow = async () => {
+  const startElectronSelfUpdate = async () => {
     setIsUpdating(true);
-    if (isElectron) {
-      const targetUrl = updateInfo.downloadUrl || DEFAULT_WINDOWS_DOWNLOAD_URL;
-      try {
-        const res = await fetch(
-          `/__kroma/open-download?url=${encodeURIComponent(targetUrl)}`,
-          { cache: 'no-store' }
-        );
-        if (!res.ok) {
-          window.location.href = targetUrl;
-        }
-      } catch {
-        window.location.href = targetUrl;
+    setErrorMsg(null);
+    setPhase('downloading');
+    setProgressPct(0);
+
+    try {
+      const startRes = await fetch('/__kroma/install-update', {
+        method: 'POST',
+        cache: 'no-store',
+      });
+      if (!startRes.ok) {
+        throw new Error('Could not start update');
       }
-      setTimeout(() => setIsUpdating(false), 1800);
+
+      const poll = async () => {
+        try {
+          const res = await fetch(`/__kroma/update-progress?t=${Date.now()}`, {
+            cache: 'no-store',
+          });
+          if (!res.ok) return;
+          const data = (await res.json()) as {
+            phase?: 'idle' | 'downloading' | 'installing' | 'error';
+            percent?: number;
+            error?: string | null;
+          };
+          if (typeof data.percent === 'number') {
+            setProgressPct(data.percent);
+          }
+          if (data.phase === 'installing') {
+            setPhase('installing');
+            return;
+          }
+          if (data.phase === 'error') {
+            setPhase('error');
+            setErrorMsg(data.error || 'Automatic update failed.');
+            setIsUpdating(false);
+            return;
+          }
+        } catch {
+          // App may be closing to finish install
+          return;
+        }
+        window.setTimeout(poll, 300);
+      };
+
+      window.setTimeout(poll, 250);
+    } catch {
+      setPhase('error');
+      setErrorMsg('Automatic update could not start.');
+      setIsUpdating(false);
+    }
+  };
+
+  const handleUpdateNow = async () => {
+    if (isElectron) {
+      await startElectronSelfUpdate();
       return;
     }
 
+    setIsUpdating(true);
+    setPhase('downloading');
     try {
       if ('serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
@@ -167,6 +213,21 @@ export const KromaUpdateModal: React.FC = () => {
     const url = new URL(window.location.href);
     url.searchParams.set('v', updateInfo.version);
     window.location.replace(url.toString());
+  };
+
+  const handleFallbackDownload = async () => {
+    const targetUrl = updateInfo.downloadUrl || DEFAULT_WINDOWS_DOWNLOAD_URL;
+    try {
+      const res = await fetch(
+        `/__kroma/open-download?url=${encodeURIComponent(targetUrl)}`,
+        { cache: 'no-store' }
+      );
+      if (!res.ok) {
+        window.location.href = targetUrl;
+      }
+    } catch {
+      window.location.href = targetUrl;
+    }
   };
 
   return (
@@ -196,26 +257,61 @@ export const KromaUpdateModal: React.FC = () => {
               'A major new update is required to continue using Kroma Studio with the latest features and fixes.'}
           </p>
 
+          {(phase === 'downloading' || phase === 'installing') && isElectron && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#B9B9B9]">
+                <span>
+                  {phase === 'installing'
+                    ? 'Installing & restarting...'
+                    : 'Downloading update...'}
+                </span>
+                <span>{progressPct}%</span>
+              </div>
+              <div className="h-2 w-full bg-[#151515] border border-[#353535] rounded-[2px] overflow-hidden">
+                <div
+                  className="h-full bg-[#1473E6] transition-all duration-200"
+                  style={{ width: `${phase === 'installing' ? 100 : Math.max(4, progressPct)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {phase === 'error' && errorMsg && (
+            <p className="text-[11px] text-[#F2A0A0] bg-[#2D1A1A] border border-[#5A2B2B] rounded-[2px] px-3 py-2">
+              {errorMsg}
+            </p>
+          )}
+
           <button
             type="button"
             onClick={handleUpdateNow}
             disabled={isUpdating}
             className="w-full py-2.5 rounded-[2px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-[12.5px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-70"
           >
-            {isElectron ? (
-              <>
-                <Download className="w-4 h-4" />
-                <span>{isUpdating ? 'Opening Download...' : 'Download Latest Setup'}</span>
-              </>
-            ) : (
-              <>
-                <RefreshCw className={`w-4 h-4 ${isUpdating ? 'animate-spin' : ''}`} />
-                <span>{isUpdating ? 'Updating...' : 'Update Now'}</span>
-              </>
-            )}
+            <RefreshCw className={`w-4 h-4 ${isUpdating ? 'animate-spin' : ''}`} />
+            <span>
+              {phase === 'installing'
+                ? 'Restarting...'
+                : phase === 'downloading'
+                ? isElectron
+                  ? `Updating... ${progressPct}%`
+                  : 'Updating...'
+                : 'Update Now'}
+            </span>
           </button>
 
-          {!updateInfo.mandatory && (
+          {phase === 'error' && isElectron && (
+            <button
+              type="button"
+              onClick={handleFallbackDownload}
+              className="w-full py-2 rounded-[2px] bg-[#2C2C2C] hover:bg-[#383838] border border-[#454545] text-[#D8D8D8] text-[11.5px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download Setup Manually</span>
+            </button>
+          )}
+
+          {!updateInfo.mandatory && !isUpdating && (
             <button
               type="button"
               onClick={() => setUpdateInfo(null)}

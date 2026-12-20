@@ -1,4 +1,5 @@
 const { app, BrowserWindow, shell } = require('electron');
+const { spawn } = require('child_process');
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -8,10 +9,21 @@ const UPDATE_URLS = [
   'https://kerimsahman865-ops.github.io/Kroma/version.json',
   'https://raw.githubusercontent.com/kerimsahman865-ops/Kroma/main/public/version.json',
 ];
+const SETUP_EXE_DOWNLOAD_URL =
+  'https://github.com/kerimsahman865-ops/Kroma/releases/latest/download/Kroma-Studio-Setup.exe';
 const ALLOWED_EXTERNAL_PREFIXES = [
   'https://github.com/kerimsahman865-ops/Kroma/',
   'https://kerimsahman865-ops.github.io/Kroma/',
 ];
+
+let updateProgress = {
+  phase: 'idle',
+  percent: 0,
+  receivedBytes: 0,
+  totalBytes: 0,
+  error: null,
+};
+let updateInFlight = false;
 
 const FIXED_PORT = 47123;
 const MAX_PROJECTS_BYTES = 25 * 1024 * 1024;
@@ -128,6 +140,175 @@ function compareSemverMain(a, b) {
     if (na < nb) return -1;
   }
   return 0;
+}
+
+function downloadFileWithRedirects(url, destPath, redirectsLeft = 6) {
+  return new Promise((resolve, reject) => {
+    if (redirectsLeft <= 0) {
+      reject(new Error('Too many redirects'));
+      return;
+    }
+    if (!url.startsWith('https://')) {
+      reject(new Error('Invalid redirect protocol'));
+      return;
+    }
+    const req = https.get(
+      url,
+      {
+        headers: {
+          'User-Agent': 'Kroma-Studio-Desktop',
+          'Cache-Control': 'no-cache',
+        },
+        timeout: 20000,
+      },
+      (resp) => {
+        if (
+          resp.statusCode &&
+          resp.statusCode >= 300 &&
+          resp.statusCode < 400 &&
+          resp.headers.location
+        ) {
+          const nextUrl = new URL(resp.headers.location, url).toString();
+          resp.resume();
+          downloadFileWithRedirects(nextUrl, destPath, redirectsLeft - 1)
+            .then(resolve)
+            .catch(reject);
+          return;
+        }
+        if (resp.statusCode !== 200) {
+          resp.resume();
+          reject(new Error(`Download failed (HTTP ${resp.statusCode || 0})`));
+          return;
+        }
+        const total = parseInt(resp.headers['content-length'] || '0', 10) || 0;
+        let received = 0;
+        updateProgress = {
+          phase: 'downloading',
+          percent: 0,
+          receivedBytes: 0,
+          totalBytes: total,
+          error: null,
+        };
+        const out = fs.createWriteStream(destPath);
+        resp.on('data', (chunk) => {
+          received += chunk.length;
+          const pct = total > 0 ? Math.min(99, Math.round((received / total) * 100)) : 0;
+          updateProgress = {
+            phase: 'downloading',
+            percent: pct,
+            receivedBytes: received,
+            totalBytes: total,
+            error: null,
+          };
+        });
+        resp.pipe(out);
+        out.on('finish', () => {
+          out.close(() => {
+            if (received < 1024 * 1024) {
+              try {
+                fs.unlinkSync(destPath);
+              } catch {
+                // Ignore
+              }
+              reject(new Error('Downloaded installer is incomplete'));
+              return;
+            }
+            resolve(received);
+          });
+        });
+        out.on('error', (err) => {
+          out.close(() => {
+            try {
+              fs.unlinkSync(destPath);
+            } catch {
+              // Ignore
+            }
+            reject(err);
+          });
+        });
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('Download timed out'));
+    });
+  });
+}
+
+function startSilentInstallAndRelaunch() {
+  if (updateInFlight) return;
+  if (process.platform !== 'win32') {
+    updateProgress = {
+      phase: 'error',
+      percent: 0,
+      receivedBytes: 0,
+      totalBytes: 0,
+      error: 'Automatic install is only available on Windows.',
+    };
+    return;
+  }
+
+  updateInFlight = true;
+  const tempDir = app.getPath('temp');
+  const setupPath = path.join(tempDir, `Kroma-Studio-Setup-${Date.now()}.exe`);
+  const scriptPath = path.join(tempDir, `kroma-updater-${Date.now()}.cmd`);
+  const currentExe = app.getPath('exe');
+
+  updateProgress = {
+    phase: 'downloading',
+    percent: 0,
+    receivedBytes: 0,
+    totalBytes: 0,
+    error: null,
+  };
+
+  downloadFileWithRedirects(`${SETUP_EXE_DOWNLOAD_URL}?t=${Date.now()}`, setupPath)
+    .then(() => {
+      updateProgress = {
+        phase: 'installing',
+        percent: 100,
+        receivedBytes: updateProgress.receivedBytes,
+        totalBytes: updateProgress.totalBytes,
+        error: null,
+      };
+
+      const cmdLines = [
+        '@echo off',
+        'timeout /t 2 /nobreak >nul',
+        'start "" /wait "%KROMA_SETUP_EXE%" /S',
+        'if exist "%KROMA_APP_EXE%" start "" "%KROMA_APP_EXE%"',
+        'del /f /q "%KROMA_SETUP_EXE%" >nul 2>&1',
+        'del /f /q "%~f0" >nul 2>&1',
+      ].join('\r\n');
+      fs.writeFileSync(scriptPath, cmdLines, 'utf-8');
+
+      const child = spawn('cmd.exe', ['/c', scriptPath], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+        env: {
+          ...process.env,
+          KROMA_SETUP_EXE: setupPath,
+          KROMA_APP_EXE: currentExe,
+        },
+      });
+      child.unref();
+
+      setTimeout(() => {
+        app.quit();
+      }, 450);
+    })
+    .catch((err) => {
+      updateInFlight = false;
+      updateProgress = {
+        phase: 'error',
+        percent: 0,
+        receivedBytes: 0,
+        totalBytes: 0,
+        error: err && err.message ? err.message : 'Update download failed',
+      };
+    });
 }
 
 function listenOnPort(srv, port) {
@@ -251,6 +432,26 @@ async function startStaticServer(distDir) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: false }));
       }
+      return;
+    }
+
+    // In-app silent self-update routes (no browser window opened)
+    if (urlPath === '/__kroma/install-update' && req.method === 'POST') {
+      startSilentInstallAndRelaunch();
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(JSON.stringify({ ok: true, progress: updateProgress }));
+      return;
+    }
+
+    if (urlPath === '/__kroma/update-progress' && req.method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(JSON.stringify(updateProgress));
       return;
     }
 
