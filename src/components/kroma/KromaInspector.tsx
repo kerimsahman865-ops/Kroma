@@ -1161,7 +1161,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           </div>
 
                           <label className="flex items-center justify-between pt-0.5 cursor-pointer">
-                            <span className="text-[10.5px] text-[#9E9E9E]">Remove Inner Gaps</span>
+                            <span className="text-[10.5px] text-[#9E9E9E]">Cut Matching Inside Too</span>
                             <input
                               type="checkbox"
                               checked={bgSettings.globalMatch}

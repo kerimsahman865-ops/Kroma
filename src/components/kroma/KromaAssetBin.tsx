@@ -279,7 +279,13 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
   const handleRailClick = (tab: RailTab) => {
     if (activeTab === tab) {
       setActiveTab(null);
+      if (tab === 'brush') {
+        onChangeTool('select');
+      }
     } else {
+      if (activeTab === 'brush' && tab !== 'brush') {
+        onChangeTool('select');
+      }
       setActiveTab(tab);
       if (tab === 'brush') {
         onChangeTool('brush');
@@ -917,6 +923,17 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                     ))}
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeTool('select');
+                    setActiveTab(null);
+                  }}
+                  className="w-full py-2 px-3 rounded-[2px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Done Drawing (Esc / V)
+                </button>
 
                 {hasDrawingStrokes && (
                   <button

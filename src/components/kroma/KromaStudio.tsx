@@ -319,7 +319,7 @@ export const KromaStudio: React.FC = () => {
         }
       } else if (e.code === 'KeyB') {
         setActiveTool((t) => (t === 'brush' ? 'select' : 'brush'));
-      } else if (e.code === 'KeyV') {
+      } else if (e.code === 'KeyV' || e.code === 'Escape') {
         setActiveTool('select');
       } else if (e.code === 'KeyT') {
         setActiveTool('transform');
