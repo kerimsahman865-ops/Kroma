@@ -450,6 +450,22 @@ export const KromaStudio: React.FC = () => {
     );
   };
 
+  const getCutoutCacheKey = (
+    clipId: string,
+    sourceUrl: string,
+    settings: BackgroundRemovalSettings
+  ) => {
+    const quality = settings.aiQuality || 'hd';
+    const srcSig = `${sourceUrl.slice(0, 64)}:${sourceUrl.length}`;
+    if (settings.mode === 'ai') {
+      return `${clipId}::ai::${quality}::${srcSig}`;
+    }
+    if (settings.mode === 'color') {
+      return `${clipId}::color::${settings.targetColor}::${settings.tolerance}::${settings.globalMatch ? 1 : 0}::${srcSig}`;
+    }
+    return `${clipId}::${settings.mode}::${quality}::${settings.tolerance}::${settings.globalMatch ? 1 : 0}::${srcSig}`;
+  };
+
   const handleRemoveBackground = async (
     clipId: string,
     overrideSettings?: Partial<BackgroundRemovalSettings>,
@@ -466,25 +482,37 @@ export const KromaStudio: React.FC = () => {
       ...overrideSettings,
     };
 
-    const quality = nextSettings.aiQuality || 'fast';
-    const cacheKey = `${clipId}::${quality}::${sourceUrl.slice(0, 64)}`;
+    const cacheKey = getCutoutCacheKey(clipId, sourceUrl, nextSettings);
 
     setBgError(null);
     setBgProcessingClipId(clipId);
 
     try {
-      // If polishing an existing AI cutout (feather / cleanup), skip re-running the neural network
-      const cachedRaw = !forceRerun && nextSettings.mode === 'ai'
+      // If polishing an existing cutout (edge shift / softness / halo cleanup / fill holes),
+      // skip re-running AI or flood-fill and polish directly from the cached raw cutout.
+      const cachedRaw = !forceRerun
         ? aiCutoutCacheRef.current.get(cacheKey)
         : undefined;
 
       if (cachedRaw) {
-        setBgProgress({ label: 'Removing edge halos...', percent: 90 });
+        setBgProgress({ label: 'Refining cutout...', percent: 85 });
+        const shouldFillHoles =
+          nextSettings.globalMatch && nextSettings.lastStrategy !== 'ai'
+            ? false
+            : nextSettings.fillHoles !== false;
+        const preserveSharpEdges =
+          nextSettings.lastStrategy === 'logo' || nextSettings.lastStrategy === 'color';
+
         const polished = await applyCutoutEdgePolish(
           cachedRaw,
           nextSettings.feather,
           nextSettings.edgeCleanup,
-          nextSettings.edgeShift || 0
+          nextSettings.edgeShift || 0,
+          {
+            originalUrl: sourceUrl,
+            fillHoles: shouldFillHoles,
+            preserveSharpEdges,
+          }
         );
         setClips((prev) => {
           const next = prev.map((c) =>
@@ -504,8 +532,14 @@ export const KromaStudio: React.FC = () => {
         return;
       }
 
-      if (nextSettings.mode === 'ai') {
-        setBgProgress({ label: 'Starting AI engine...', percent: 3 });
+      if (nextSettings.mode === 'ai' || nextSettings.mode === 'smart') {
+        setBgProgress({
+          label:
+            nextSettings.mode === 'smart'
+              ? 'Analyzing image edges...'
+              : 'Starting AI engine...',
+          percent: 5,
+        });
       } else {
         setBgProgress(null);
       }
@@ -513,18 +547,21 @@ export const KromaStudio: React.FC = () => {
       const result = await removeImageBackground(
         sourceUrl,
         nextSettings,
-        1600,
-        nextSettings.mode === 'ai' ? (p) => setBgProgress(p) : undefined
+        1800,
+        nextSettings.mode === 'ai' || nextSettings.mode === 'smart'
+          ? (p) => setBgProgress(p)
+          : undefined
       );
 
-      if (nextSettings.mode === 'ai' && result.rawCutoutUrl) {
+      if (result.rawCutoutUrl) {
         aiCutoutCacheRef.current.set(cacheKey, result.rawCutoutUrl);
       }
 
       const savedSettings: BackgroundRemovalSettings = {
         ...nextSettings,
+        lastStrategy: result.usedStrategy,
         targetColor:
-          nextSettings.mode === 'auto' ? result.detectedColor : nextSettings.targetColor,
+          result.usedStrategy === 'logo' ? result.detectedColor : nextSettings.targetColor,
       };
       setClips((prev) => {
         const next = prev.map((c) =>
@@ -545,8 +582,9 @@ export const KromaStudio: React.FC = () => {
       const msg =
         err instanceof Error ? err.message : 'Could not remove background for this image.';
       setBgError(
-        nextSettings.mode === 'ai' && /fetch|network|load|failed/i.test(msg)
-          ? 'Could not download the AI model. Check your internet connection once (or use Edges / Color mode offline).'
+        (nextSettings.mode === 'ai' || nextSettings.mode === 'smart') &&
+          /fetch|network|load|failed/i.test(msg)
+          ? 'Could not download the AI model. Check your internet connection once (or use Logo / Color mode offline).'
           : msg
       );
     } finally {
@@ -577,9 +615,12 @@ export const KromaStudio: React.FC = () => {
     const target = clips.find((c) => c.id === clipId);
     if (!target) return;
     const sourceUrl = target.originalMediaUrl || target.mediaUrl;
-    const quality = target.bgRemovalSettings?.aiQuality || 'hd';
+    const activeSettings: BackgroundRemovalSettings = {
+      ...DEFAULT_BG_REMOVAL_SETTINGS,
+      ...target.bgRemovalSettings,
+    };
     aiCutoutCacheRef.current.set(
-      `${clipId}::${quality}::${sourceUrl.slice(0, 64)}`,
+      getCutoutCacheKey(clipId, sourceUrl, activeSettings),
       newCutoutDataUrl
     );
     setClips((prev) => {

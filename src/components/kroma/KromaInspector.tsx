@@ -856,7 +856,19 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 ...DEFAULT_BG_REMOVAL_SETTINGS,
                 ...selectedClip.bgRemovalSettings,
               };
+              const isSmartMode = bgSettings.mode === 'smart';
               const isAiMode = bgSettings.mode === 'ai';
+              const isLogoOrColorStrategy =
+                bgSettings.mode === 'auto' ||
+                bgSettings.mode === 'color' ||
+                (isSmartMode && bgSettings.lastStrategy !== 'ai');
+              const showAiQuality = isAiMode || isSmartMode;
+              const showTolerance =
+                bgSettings.mode === 'auto' ||
+                bgSettings.mode === 'color' ||
+                (isSmartMode && isRemoved && bgSettings.lastStrategy !== 'ai');
+              const showEdgeShift = isRemoved;
+              const protectInsideChecked = bgSettings.fillHoles !== false;
 
               return (
                 <div className="rounded-[3px] border border-[#3A3A3A] bg-[#1C1C1C] p-3 space-y-2.5">
@@ -879,71 +891,49 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   </div>
 
                   {/* Mode Switcher */}
-                  <div className="grid grid-cols-3 p-0.5 bg-[#181818] rounded-[2px] border border-[#353535] text-[10px] font-medium">
-                    <button
-                      type="button"
-                      disabled={isRemoving}
-                      onClick={() => {
-                        onUpdateClipMeta(selectedClip.id, {
-                          bgRemovalSettings: { ...bgSettings, mode: 'ai' },
-                        });
-                        if (isRemoved) {
-                          onRemoveBackground(selectedClip.id, { mode: 'ai' }, true);
-                        }
-                      }}
-                      className={`py-1 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50 ${
-                        isAiMode
-                          ? 'bg-[#1473E6] text-white'
-                          : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
-                      }`}
-                    >
-                      AI Cutout
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isRemoving}
-                      onClick={() => {
-                        onUpdateClipMeta(selectedClip.id, {
-                          bgRemovalSettings: { ...bgSettings, mode: 'auto' },
-                        });
-                        if (isRemoved) {
-                          onRemoveBackground(selectedClip.id, { mode: 'auto' });
-                        }
-                      }}
-                      className={`py-1 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50 ${
-                        bgSettings.mode === 'auto'
-                          ? 'bg-[#1473E6] text-white'
-                          : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
-                      }`}
-                    >
-                      Edges
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isRemoving}
-                      onClick={() => {
-                        onUpdateClipMeta(selectedClip.id, {
-                          bgRemovalSettings: { ...bgSettings, mode: 'color' },
-                        });
-                        if (isRemoved) {
-                          onRemoveBackground(selectedClip.id, { mode: 'color' });
-                        }
-                      }}
-                      className={`py-1 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50 ${
-                        bgSettings.mode === 'color'
-                          ? 'bg-[#1473E6] text-white'
-                          : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
-                      }`}
-                    >
-                      Color Key
-                    </button>
+                  <div className="grid grid-cols-4 p-0.5 bg-[#181818] rounded-[2px] border border-[#353535] text-[10px] font-medium">
+                    {(
+                      [
+                        { id: 'smart', label: 'Smart' },
+                        { id: 'ai', label: 'AI' },
+                        { id: 'auto', label: 'Logo' },
+                        { id: 'color', label: 'Color' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={isRemoving}
+                        onClick={() => {
+                          onUpdateClipMeta(selectedClip.id, {
+                            bgRemovalSettings: { ...bgSettings, mode: m.id },
+                          });
+                          if (isRemoved) {
+                            onRemoveBackground(
+                              selectedClip.id,
+                              { mode: m.id },
+                              m.id === 'ai'
+                            );
+                          }
+                        }}
+                        className={`py-1 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50 ${
+                          bgSettings.mode === m.id
+                            ? 'bg-[#1473E6] text-white'
+                            : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
                   </div>
 
                   {/* AI Quality selector */}
-                  {isAiMode && (
+                  {showAiQuality && (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] text-[#9E9E9E]">AI Quality</span>
-                      <div className="flex bg-[#181818] rounded border border-[#353535] p-0.5 text-[10px]">
+                      <span className="text-[10.5px] text-[#9E9E9E]">
+                        {isSmartMode ? 'Photo AI Quality' : 'AI Quality'}
+                      </span>
+                      <div className="flex bg-[#181818] rounded-[2px] border border-[#353535] p-0.5 text-[10px]">
                         {(
                           [
                             { id: 'fast', label: 'Fast' },
@@ -960,7 +950,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                                 bgRemovalSettings: { ...bgSettings, aiQuality: q.id },
                               })
                             }
-                            className={`px-2 py-0.5 rounded-[3px] cursor-pointer transition-colors ${
+                            className={`px-2 py-0.5 rounded-[2px] cursor-pointer transition-colors ${
                               (bgSettings.aiQuality || 'hd') === q.id
                                 ? 'bg-[#1473E6] text-white'
                                 : 'text-[#8A8A8A] hover:text-[#DCDCDC]'
@@ -996,13 +986,13 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                               });
                             }
                           }}
-                          className="w-6 h-6 bg-transparent cursor-pointer rounded border border-[#454545]"
+                          className="w-6 h-6 bg-transparent cursor-pointer rounded-[2px] border border-[#454545]"
                         />
                       </div>
                     </div>
                   )}
 
-                  {/* Live progress bar during AI segmentation */}
+                  {/* Live progress bar during cutout */}
                   {isRemoving && bgProgress ? (
                     <div className="space-y-1.5 py-1">
                       <div className="flex items-center justify-between text-[10.5px]">
@@ -1014,7 +1004,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           {bgProgress.percent}%
                         </span>
                       </div>
-                      <div className="w-full h-1.5 bg-[#2E2E2E] rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-[#2E2E2E] rounded-[1px] overflow-hidden">
                         <div
                           className="h-full bg-[#1473E6] transition-all duration-150"
                           style={{ width: `${Math.max(4, bgProgress.percent)}%` }}
@@ -1037,29 +1027,50 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           <span>Removing background...</span>
                         </>
-                      ) : isAiMode ? (
-                        <>
-                          <Scissors className="w-3.5 h-3.5" />
-                          <span>{isRemoved ? 'Re-run AI Cutout' : 'Remove Background'}</span>
-                        </>
                       ) : (
                         <>
                           <Scissors className="w-3.5 h-3.5" />
-                          <span>{isRemoved ? 'Re-apply Cutout' : 'Remove Background'}</span>
+                          <span>
+                            {isRemoved
+                              ? isAiMode
+                                ? 'Re-run AI Cutout'
+                                : 'Re-apply Cutout'
+                              : 'Remove Background'}
+                          </span>
                         </>
                       )}
                     </button>
                   )}
 
-                  {!isRemoved && isAiMode && !isRemoving && (
+                  {!isRemoved && !isRemoving && (
                     <p className="text-[9.5px] text-[#8A8A8A] leading-snug">
-                      Uses on-device AI to cut out people, objects, hair &amp; complex scenes. First run downloads the model once.
+                      {isSmartMode
+                        ? 'Auto-detects logos, crests & solid backgrounds to keep the inside intact, and uses AI for photos.'
+                        : isAiMode
+                        ? 'On-device AI for people, cars & complex scenes. Enable Protect Inside to keep enclosed crest colors.'
+                        : bgSettings.mode === 'auto'
+                        ? 'Cuts outside background edges only. Keeps 100% of logo/crest interiors untouched.'
+                        : 'Removes a chosen background color cleanly with anti-aliased edge unmixing.'}
                     </p>
                   )}
 
                   {/* Edge Refinement controls after background is removed */}
                   {isRemoved && (
                     <div className="space-y-2.5 pt-1.5 border-t border-[#353535]">
+                      {/* Strategy status line */}
+                      {isSmartMode && bgSettings.lastStrategy && (
+                        <div className="flex items-center justify-between text-[10px] text-[#9E9E9E]">
+                          <span>Engine Used</span>
+                          <span className="font-mono text-[#DCDCDC]">
+                            {bgSettings.lastStrategy === 'logo'
+                              ? 'Precision Logo Cut'
+                              : bgSettings.lastStrategy === 'color'
+                              ? 'Color Key'
+                              : 'AI Subject Cut'}
+                          </span>
+                        </div>
+                      )}
+
                       {/* Touch Up Brush & Hold-to-Compare */}
                       <div className="grid grid-cols-2 gap-1.5">
                         {onOpenTouchUp && (
@@ -1092,7 +1103,28 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                         )}
                       </div>
 
-                      {!isAiMode && (
+                      {/* Protect Inside (Fill Enclosed Holes) — critical for football crests/logos */}
+                      <label className="flex items-center justify-between pt-0.5 cursor-pointer">
+                        <span className="text-[10.5px] text-[#C6C6C6]">
+                          Protect Inside (Fill Holes)
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={protectInsideChecked}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            onRemoveBackground(selectedClip.id, {
+                              fillHoles: checked,
+                              ...(checked && isLogoOrColorStrategy
+                                ? { globalMatch: false }
+                                : {}),
+                            });
+                          }}
+                          className="accent-[#1473E6] w-3.5 h-3.5 cursor-pointer"
+                        />
+                      </label>
+
+                      {showTolerance && (
                         <>
                           <div className="space-y-1">
                             <div className="flex justify-between text-[10.5px]">
@@ -1133,18 +1165,20 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                             <input
                               type="checkbox"
                               checked={bgSettings.globalMatch}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                const checked = e.target.checked;
                                 onRemoveBackground(selectedClip.id, {
-                                  globalMatch: e.target.checked,
-                                })
-                              }
+                                  globalMatch: checked,
+                                  ...(checked ? { fillHoles: false } : {}),
+                                });
+                              }}
                               className="accent-[#1473E6] w-3.5 h-3.5 cursor-pointer"
                             />
                           </label>
                         </>
                       )}
 
-                      {isAiMode && (
+                      {showEdgeShift && (
                         <div className="space-y-1">
                           <div className="flex justify-between text-[10.5px]">
                             <span className="text-[#9E9E9E]">Edge Shift</span>

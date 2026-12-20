@@ -198,7 +198,7 @@ export interface DrawingStroke {
 }
 
 export interface BackgroundRemovalSettings {
-  mode: 'ai' | 'auto' | 'color';
+  mode: 'smart' | 'ai' | 'auto' | 'color';
   aiQuality?: 'fast' | 'hd' | 'ultra'; // 'fast' = isnet_quint8, 'hd' = isnet_fp16, 'ultra' = isnet
   targetColor: string; // hex color for 'color' mode
   tolerance: number;   // 5 to 100
@@ -206,6 +206,8 @@ export interface BackgroundRemovalSettings {
   edgeCleanup: number; // 0 to 3 (decontamination + halo removal)
   edgeShift?: number;  // -5 to +5 (shrink / expand cutout edge)
   globalMatch: boolean; // remove enclosed interior matching areas too
+  fillHoles?: boolean; // restore completely enclosed interior regions from original image
+  lastStrategy?: 'logo' | 'ai' | 'color'; // engine chosen by Smart / last run
 }
 
 export interface KromaClip {
