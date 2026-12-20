@@ -22,12 +22,46 @@ if (typeof window !== 'undefined') {
 
   if ('serviceWorker' in navigator) {
     try {
-      registerSW({
-        immediate: true,
-        onRegisterError() {
-          // Silently ignore in sandboxed iframes
-        },
-      });
+      const isElectron =
+        /Electron/i.test(navigator.userAgent) ||
+        (window.location.hostname === '127.0.0.1' && window.location.port === '47123');
+
+      if (isElectron) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => {
+            regs.forEach((r) => {
+              r.unregister().catch(() => {});
+            });
+          })
+          .catch(() => {});
+        if ('caches' in window) {
+          caches
+            .keys()
+            .then((keys) => {
+              keys.forEach((k) => {
+                if (k.includes('workbox')) {
+                  caches.delete(k).catch(() => {});
+                }
+              });
+            })
+            .catch(() => {});
+        }
+      } else {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let refreshed = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || refreshed) return;
+          refreshed = true;
+          window.location.reload();
+        });
+        registerSW({
+          immediate: true,
+          onRegisterError() {
+            // Silently ignore in sandboxed iframes
+          },
+        });
+      }
     } catch {
       // Ignore
     }

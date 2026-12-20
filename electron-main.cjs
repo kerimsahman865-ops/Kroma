@@ -153,9 +153,19 @@ async function startStaticServer(distDir) {
     }
 
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
+    const baseName = path.basename(filePath).toLowerCase();
+    const disableCache =
+      ext === '.html' ||
+      baseName === 'sw.js' ||
+      baseName === 'registersw.js' ||
+      baseName.startsWith('workbox-');
+    const headers = {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-    });
+    };
+    if (disableCache) {
+      headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
+    }
+    res.writeHead(200, headers);
     fs.createReadStream(filePath).pipe(res);
   });
 
@@ -185,7 +195,7 @@ async function createWindow() {
     minWidth: 1024,
     minHeight: 680,
     autoHideMenuBar: true,
-    backgroundColor: '#09090B',
+    backgroundColor: '#141414',
     title: 'Kroma Studio',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
@@ -193,6 +203,13 @@ async function createWindow() {
       nodeIntegration: false,
     },
   });
+
+  // Clear HTTP disk cache only (never touches localStorage or kroma-projects.json)
+  try {
+    await win.webContents.session.clearCache();
+  } catch {
+    // Ignore
+  }
 
   win.loadURL(url);
 }
