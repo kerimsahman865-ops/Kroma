@@ -17,6 +17,12 @@ import {
   SHAPE_PRESETS,
   TEXT_PRESETS,
 } from '../../utils/kromaPresets';
+import {
+  ELEMENT_CATEGORIES,
+  ElementCategory,
+  KROMA_ELEMENTS,
+  buildElementSvgDataUrl,
+} from '../../utils/kromaElements';
 import { StudioAppId } from './KromaLauncherModal';
 import {
   Image,
@@ -95,6 +101,8 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
   const [fontCategory, setFontCategory] = useState<string>('All');
   const [fontSearch, setFontSearch] = useState<string>('');
   const [animCategory, setAnimCategory] = useState<'All' | 'Entrance' | 'Kinetic' | 'Camera' | 'Saved'>('All');
+  const [elementCategory, setElementCategory] = useState<ElementCategory>('All');
+  const [elementSearch, setElementSearch] = useState<string>('');
   const [importedAssets, setImportedAssets] = useState<ImportedAsset[]>([]);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -265,7 +273,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
     { id: 'media', label: isPhotoMode ? 'Images' : 'Media', icon: <Image className="w-4 h-4" /> },
     { id: 'text', label: 'Text', icon: <Type className="w-4 h-4" /> },
     { id: 'animate', label: 'Animate', icon: <Play className="w-4 h-4" /> },
-    { id: 'elements', label: 'Shapes', icon: <Shapes className="w-4 h-4" /> },
+    { id: 'elements', label: 'Elements', icon: <Shapes className="w-4 h-4" /> },
     { id: 'luts', label: 'Filters', icon: <Film className="w-4 h-4" /> },
     { id: 'fx', label: 'Effects', icon: <Wand2 className="w-4 h-4" /> },
     { id: 'audio', label: 'Audio', icon: <Music className="w-4 h-4" /> },
@@ -365,7 +373,7 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                 {activeTab === 'media' && 'Project: Media'}
                 {activeTab === 'text' && `Graphics (${FONT_LIBRARY.length} fonts)`}
                 {activeTab === 'animate' && 'Motion Presets'}
-                {activeTab === 'elements' && 'Shapes'}
+                {activeTab === 'elements' && `Elements (${KROMA_ELEMENTS.length + SHAPE_PRESETS.length})`}
                 {activeTab === 'luts' && 'Color Looks'}
                 {activeTab === 'fx' && 'Video Effects'}
                 {activeTab === 'audio' && 'Audio Library'}
@@ -771,52 +779,163 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
               </div>
             )}
 
-            {/* SHAPES & GRAPHIC ELEMENTS */}
-            {activeTab === 'elements' && (
-              <div className="space-y-2">
-                <span className="text-[11px] font-medium text-[#8A8A8A] block">
-                  Vector Shapes & Frame Overlays
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  {SHAPE_PRESETS.map((el) => (
-                    <button
-                      key={el.id}
-                      onClick={() =>
-                        onAddClip({
-                          name: el.name,
-                          kind: 'shape',
-                          trackId: 'v2',
-                          duration: 4.5,
-                          shapeConfig: { ...el.config },
-                        })
-                      }
-                      className="p-2.5 rounded-[3px] border border-[#353535] hover:border-[#5C5C5C] bg-[#1D1D1D] hover:bg-[#2A2A2A] text-left transition-colors group flex flex-col gap-1.5"
-                    >
-                      <div className="h-10 rounded bg-[#161616] flex items-center justify-center">
-                        <div
-                          className="w-7 h-5"
-                          style={{
-                            borderRadius:
-                              el.config.shape === 'circle' || el.config.shape === 'ring'
-                                ? '9999px'
-                                : `${Math.min(6, el.config.cornerRadius)}px`,
-                            backgroundColor: el.config.fillOpacity > 0 ? el.config.fillColor : 'transparent',
-                            border:
-                              el.config.strokeWidth > 0 || el.config.shape === 'ring' || el.config.shape === 'corner_frame'
-                                ? `2px solid ${el.config.strokeColor}`
-                                : 'none',
-                          }}
-                        />
+            {/* CANVA-STYLE ELEMENTS LIBRARY */}
+            {activeTab === 'elements' && (() => {
+              const q = elementSearch.trim().toLowerCase();
+              const filteredElements = KROMA_ELEMENTS.filter((el) => {
+                const catMatch = elementCategory === 'All' || el.category === elementCategory;
+                const searchMatch =
+                  !q ||
+                  el.name.toLowerCase().includes(q) ||
+                  el.category.toLowerCase().includes(q) ||
+                  el.keywords.toLowerCase().includes(q);
+                return catMatch && searchMatch;
+              });
+              const showBasicShapes =
+                (elementCategory === 'All' || elementCategory === 'Shapes') &&
+                (!q || SHAPE_PRESETS.some((s) => s.name.toLowerCase().includes(q)));
+              const filteredShapes = SHAPE_PRESETS.filter(
+                (s) => !q || s.name.toLowerCase().includes(q)
+              );
+
+              return (
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] bg-[#1C1C1C] border border-[#3A3A3A]">
+                    <Search className="w-3.5 h-3.5 text-[#8A8A8A] shrink-0" />
+                    <input
+                      type="text"
+                      value={elementSearch}
+                      onChange={(e) => setElementSearch(e.target.value)}
+                      placeholder={`Search ${KROMA_ELEMENTS.length + SHAPE_PRESETS.length} elements...`}
+                      className="w-full bg-transparent text-xs text-white placeholder-[#7A7A7A] outline-none"
+                    />
+                    {elementSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setElementSearch('')}
+                        className="text-[10px] text-[#8A8A8A] hover:text-white cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1">
+                    {ELEMENT_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setElementCategory(cat)}
+                        className={`px-2 py-0.5 rounded-[2px] text-[10px] transition-colors cursor-pointer ${
+                          elementCategory === cat
+                            ? 'bg-[#1473E6] text-white font-semibold'
+                            : 'bg-[#1D1D1D] text-[#9E9E9E] hover:text-[#DCDCDC]'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+
+                  {showBasicShapes && filteredShapes.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-medium uppercase tracking-wide text-[#7E7E7E] block">
+                        Basic Frames & Shapes
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {filteredShapes.map((el) => (
+                          <button
+                            key={el.id}
+                            type="button"
+                            onClick={() =>
+                              onAddClip({
+                                name: el.name,
+                                kind: 'shape',
+                                trackId: 'v2',
+                                duration: 4.5,
+                                shapeConfig: { ...el.config },
+                              })
+                            }
+                            title={`Add ${el.name}`}
+                            className="p-1.5 rounded-[2px] border border-[#353535] hover:border-[#1473E6] bg-[#1D1D1D] hover:bg-[#2A2A2A] text-center transition-colors group flex flex-col items-center gap-1 cursor-pointer"
+                          >
+                            <div className="w-full h-11 rounded-[2px] bg-[#141414] flex items-center justify-center">
+                              <div
+                                className="w-6 h-5"
+                                style={{
+                                  borderRadius:
+                                    el.config.shape === 'circle' || el.config.shape === 'ring'
+                                      ? '9999px'
+                                      : `${Math.min(6, el.config.cornerRadius)}px`,
+                                  backgroundColor:
+                                    el.config.fillOpacity > 0 ? el.config.fillColor : 'transparent',
+                                  border:
+                                    el.config.strokeWidth > 0 ||
+                                    el.config.shape === 'ring' ||
+                                    el.config.shape === 'corner_frame'
+                                      ? `2px solid ${el.config.strokeColor}`
+                                      : 'none',
+                                }}
+                              />
+                            </div>
+                            <span className="text-[9.5px] font-medium text-[#C8C8C8] group-hover:text-white truncate w-full">
+                              {el.name}
+                            </span>
+                          </button>
+                        ))}
                       </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <p className="text-[11px] font-medium text-[#DCDCDC] truncate">{el.name}</p>
-                        <Plus className="w-3 h-3 text-[#8A8A8A] group-hover:text-white shrink-0" />
+                    </div>
+                  )}
+
+                  {filteredElements.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-medium uppercase tracking-wide text-[#7E7E7E] block">
+                        {elementCategory === 'All'
+                          ? `Graphics & Stickers (${filteredElements.length})`
+                          : `${elementCategory} (${filteredElements.length})`}
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {filteredElements.map((el) => (
+                          <button
+                            key={el.id}
+                            type="button"
+                            onClick={() =>
+                              onAddClip({
+                                name: el.name,
+                                kind: 'shape',
+                                trackId: 'v2',
+                                duration: 4.5,
+                                shapeConfig: { ...el.config },
+                              })
+                            }
+                            title={`Add ${el.name}`}
+                            className="p-1.5 rounded-[2px] border border-[#353535] hover:border-[#1473E6] bg-[#1D1D1D] hover:bg-[#2A2A2A] text-center transition-colors group flex flex-col items-center gap-1 cursor-pointer"
+                          >
+                            <div className="w-full h-11 rounded-[2px] bg-[#141414] flex items-center justify-center p-1.5">
+                              <img
+                                src={buildElementSvgDataUrl(el.config)}
+                                alt={el.name}
+                                className="w-full h-full object-contain group-hover:scale-110 transition-transform"
+                                draggable={false}
+                              />
+                            </div>
+                            <span className="text-[9.5px] font-medium text-[#C8C8C8] group-hover:text-white truncate w-full">
+                              {el.name}
+                            </span>
+                          </button>
+                        ))}
                       </div>
-                    </button>
-                  ))}
+                    </div>
+                  )}
+
+                  {filteredElements.length === 0 && (!showBasicShapes || filteredShapes.length === 0) && (
+                    <div className="p-4 rounded-[2px] border border-[#353535] bg-[#1D1D1D] text-center">
+                      <p className="text-[11px] text-[#9E9E9E]">No elements match "{elementSearch}"</p>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* LUTS */}
             {activeTab === 'luts' && (

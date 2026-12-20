@@ -39,6 +39,8 @@ interface KromaCanvasProps {
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   selectedClipId: string | null;
+  onSelectClip: (clipId: string | null) => void;
+  onOpenContextMenu?: (x: number, y: number, clipId: string | null) => void;
   onUpdateClipTransform: (clipId: string, deltaX: number, deltaY: number) => void;
   onUpdateTransform: (clipId: string, transform: Partial<Transform>) => void;
   drawingStrokes: DrawingStroke[];
@@ -59,6 +61,8 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   onTogglePlay,
   onSeek,
   selectedClipId,
+  onSelectClip,
+  onOpenContextMenu,
   onUpdateClipTransform,
   onUpdateTransform,
   drawingStrokes,
@@ -77,6 +81,7 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   const [snapGuideX, setSnapGuideX] = useState(false);
   const [snapGuideY, setSnapGuideY] = useState(false);
   const lastMousePos = useRef<{ x: number; y: number } | null>(null);
+  const dragClipIdRef = useRef<string | null>(null);
 
   const isPhotoMode = activeApp === 'photo';
   const accentRing = 'border-[#1473E6]';
@@ -147,14 +152,104 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
 
   const selectedClip = clips.find((c) => c.id === selectedClipId) || null;
 
+  const getClipBounds = useCallback(
+    (clip: KromaClip) => {
+      if (clip.kind === 'shape' && clip.shapeConfig) {
+        return { w: clip.shapeConfig.width, h: clip.shapeConfig.height };
+      }
+      if (clip.kind === 'text' && clip.textConfig) {
+        const lines = (clip.textConfig.text || 'TEXT').split('\n');
+        const maxLen = Math.max(4, ...lines.map((l) => l.length));
+        return {
+          w: Math.min(logicalWidth * 0.9, Math.max(260, clip.textConfig.fontSize * maxLen * 0.62)),
+          h: Math.max(
+            90,
+            clip.textConfig.fontSize * (clip.textConfig.lineHeight || 1.2) * lines.length + 36
+          ),
+        };
+      }
+      return { w: logicalWidth, h: logicalHeight };
+    },
+    [logicalWidth, logicalHeight]
+  );
+
+  const hitTestClip = useCallback(
+    (canvasX: number, canvasY: number): KromaClip | null => {
+      const trackWeights: Record<string, number> = { v1: 100, v2: 200, text: 300, audio: 0 };
+      const candidates = clips
+        .filter((c) => {
+          if (c.hidden || c.kind === 'audio' || c.kind === 'backdrop') return false;
+          if (!isPhotoMode && (currentTime < c.start || currentTime > c.start + c.duration)) {
+            return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const wa = typeof a.zIndex === 'number' ? a.zIndex : trackWeights[a.trackId] ?? 100;
+          const wb = typeof b.zIndex === 'number' ? b.zIndex : trackWeights[b.trackId] ?? 100;
+          return wa - wb;
+        });
+
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const c = candidates[i];
+        const localTime = Math.max(0, currentTime - c.start);
+        const kf = !isPhotoMode
+          ? evaluateKeyframes(
+              c.keyframes,
+              localTime,
+              c.duration,
+              c.easing || 'ease-in-out',
+              Boolean(c.animationLoop)
+            )
+          : null;
+        const effX = kf ? kf.x : c.transform.x;
+        const effY = kf ? kf.y : c.transform.y;
+        const effScale = Math.max(0.05, kf ? kf.scale : c.transform.scale || 1);
+        const effRot = ((kf ? kf.rotation : c.transform.rotation || 0) * Math.PI) / 180;
+
+        const dx = canvasX - (logicalWidth / 2 + effX);
+        const dy = canvasY - (logicalHeight / 2 + effY);
+        const cos = Math.cos(-effRot);
+        const sin = Math.sin(-effRot);
+        const lx = (dx * cos - dy * sin) / effScale;
+        const ly = (dx * sin + dy * cos) / effScale;
+
+        const { w, h } = getClipBounds(c);
+        const pad = c.kind === 'shape' || c.kind === 'text' ? 12 : 0;
+        if (Math.abs(lx) <= w / 2 + pad && Math.abs(ly) <= h / 2 + pad) {
+          return c;
+        }
+      }
+      return null;
+    },
+    [clips, isPhotoMode, currentTime, logicalWidth, logicalHeight, getClipBounds]
+  );
+
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) return;
     const coords = getCanvasCoords(e);
     setIsDragging(true);
     lastMousePos.current = { x: e.clientX, y: e.clientY };
 
     if (activeTool === 'brush') {
+      dragClipIdRef.current = null;
       onAddDrawingPoint(coords.x, coords.y, true);
+      return;
     }
+
+    const hit = hitTestClip(coords.x, coords.y);
+    onSelectClip(hit ? hit.id : null);
+    dragClipIdRef.current = hit ? hit.id : null;
+  };
+
+  const handleContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    const coords = getCanvasCoords(e);
+    const hit = hitTestClip(coords.x, coords.y);
+    if (hit) {
+      onSelectClip(hit.id);
+    }
+    onOpenContextMenu?.(e.clientX, e.clientY, hit ? hit.id : null);
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -164,21 +259,23 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     if (activeTool === 'brush') {
       onAddDrawingPoint(coords.x, coords.y, false);
     } else if (
-      selectedClip &&
       (activeTool === 'transform' || activeTool === 'select') &&
       lastMousePos.current
     ) {
+      const targetId = dragClipIdRef.current || selectedClip?.id;
+      const targetClip = targetId ? clips.find((c) => c.id === targetId) : null;
+      if (!targetClip) return;
       const deltaX =
         (e.clientX - lastMousePos.current.x) *
         (logicalWidth / (canvasRef.current?.clientWidth || 1));
       const deltaY =
         (e.clientY - lastMousePos.current.y) *
         (logicalHeight / (canvasRef.current?.clientHeight || 1));
-      const nextX = selectedClip.transform.x + deltaX;
-      const nextY = selectedClip.transform.y + deltaY;
+      const nextX = targetClip.transform.x + deltaX;
+      const nextY = targetClip.transform.y + deltaY;
       setSnapGuideX(Math.abs(nextX) < 16);
       setSnapGuideY(Math.abs(nextY) < 16);
-      onUpdateClipTransform(selectedClip.id, deltaX, deltaY);
+      onUpdateClipTransform(targetClip.id, deltaX, deltaY);
       lastMousePos.current = { x: e.clientX, y: e.clientY };
     }
   };
@@ -188,6 +285,7 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     setSnapGuideX(false);
     setSnapGuideY(false);
     lastMousePos.current = null;
+    dragClipIdRef.current = null;
   };
 
   const stepFrame = (direction: number) => {
@@ -427,6 +525,7 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseUp}
+            onContextMenu={handleContextMenu}
             className={`w-full h-full object-contain ${
               activeTool === 'brush'
                 ? 'cursor-crosshair'

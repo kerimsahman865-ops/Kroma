@@ -261,6 +261,108 @@ function fillEnclosedHolesInImageData(
 }
 
 /**
+ * Restores interior logo/crest/shield regions that leaked out to the background
+ * through either:
+ *   1) a small gap in a thin outer border (e.g. diagonal stripe meeting a thin outline), OR
+ *   2) a cropped edge where the bottom/top tip of a shield touches the image border.
+ *
+ * A background pixel is restored only when it lies strictly INSIDE the logo's
+ * horizontal silhouette span (foreground on both left AND right) AND strictly
+ * inside the vertical span (foreground both above AND below, OR against an edge
+ * that clearly crops straight through the logo).
+ * Concave notches (like crown spikes on top of a crest) stay cleanly transparent!
+ */
+function protectInteriorBySilhouetteRays(
+  bgMask: Uint8Array,
+  alphaMask: Uint8ClampedArray,
+  origData: Uint8ClampedArray,
+  width: number,
+  height: number
+): number {
+  const totalPixels = width * height;
+
+  // Build a clean foreground mask ignoring tiny stray dust specks (<= 10px)
+  const cleanAlpha = new Uint8ClampedArray(totalPixels);
+  for (let i = 0; i < totalPixels; i++) {
+    cleanAlpha[i] = bgMask[i] ? 0 : Math.max(128, alphaMask[i]);
+  }
+  removeTinySpeckles(cleanAlpha, width, height, 10);
+
+  const rowMin = new Int32Array(height).fill(width);
+  const rowMax = new Int32Array(height).fill(-1);
+  const colMin = new Int32Array(width).fill(height);
+  const colMax = new Int32Array(width).fill(-1);
+
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      if (cleanAlpha[row + x] > 0) {
+        if (x < rowMin[y]) rowMin[y] = x;
+        if (x > rowMax[y]) rowMax[y] = x;
+        if (y < colMin[x]) colMin[x] = y;
+        if (y > colMax[x]) colMax[x] = y;
+      }
+    }
+  }
+
+  // Detect if the image frame crops directly through an edge of the logo/shield
+  const bottomCropped = rowMax[height - 1] - rowMin[height - 1] > width * 0.08;
+  const topCropped = rowMax[0] - rowMin[0] > width * 0.08;
+  const leftCropped = colMax[0] - colMin[0] > height * 0.08;
+  const rightCropped = colMax[width - 1] - colMin[width - 1] > height * 0.08;
+
+  const yBottomBand = Math.floor(height * 0.52);
+  const yTopBand = Math.ceil(height * 0.48);
+  const xLeftBand = Math.ceil(width * 0.48);
+  const xRightBand = Math.floor(width * 0.52);
+
+  let restored = 0;
+  for (let y = 0; y < height; y++) {
+    const rMin = rowMin[y];
+    const rMax = rowMax[y];
+    const inRow = rMax >= rMin && rMin < rMax;
+    const row = y * width;
+
+    for (let x = 0; x < width; x++) {
+      const idx = row + x;
+      if (!bgMask[idx]) continue;
+
+      const cMin = colMin[x];
+      const cMax = colMax[x];
+      const hasLeft = inRow && rMin < x;
+      const hasRight = inRow && x < rMax;
+      const hasAbove = cMax >= 0 && cMin < y;
+      const hasBelow = cMax >= 0 && y < cMax;
+
+      const inside4Way = hasLeft && hasRight && hasAbove && hasBelow;
+      const insideCroppedBottom =
+        bottomCropped && hasLeft && hasRight && hasAbove && y >= yBottomBand;
+      const insideCroppedTop =
+        topCropped && hasLeft && hasRight && hasBelow && y <= yTopBand;
+      const insideCroppedLeft =
+        leftCropped && hasAbove && hasBelow && hasRight && x <= xLeftBand;
+      const insideCroppedRight =
+        rightCropped && hasAbove && hasBelow && hasLeft && x >= xRightBand;
+
+      if (
+        inside4Way ||
+        insideCroppedBottom ||
+        insideCroppedTop ||
+        insideCroppedLeft ||
+        insideCroppedRight
+      ) {
+        bgMask[idx] = 0;
+        const origA = origData[idx * 4 + 3];
+        alphaMask[idx] = origA > 0 ? origA : 255;
+        restored++;
+      }
+    }
+  }
+
+  return restored;
+}
+
+/**
  * Removes only tiny isolated JPEG dust speckles (<= maxSpeckleArea pixels)
  * without touching crest stars, letter dots, or real logo elements.
  */
@@ -584,9 +686,9 @@ function analyzeImageBackground(
   }
   const avgBorderJump = borderJumpCount > 0 ? borderJumpSum / borderJumpCount : 0;
 
-  // Detect fake white + gray transparency checkerboard from web logo downloads
+  // Detect fake white/gray OR dark/gray transparency checkerboard from web logo downloads
   let isCheckerboardBg = false;
-  if (clusters.length >= 2 && top2Ratio >= 0.8) {
+  if (clusters.length >= 2 && top2Ratio >= 0.72) {
     const cA = clusters[0];
     const cB = clusters[1];
     const chromaA = colorChroma(cA.r, cA.g, cA.b);
@@ -596,45 +698,86 @@ function analyzeImageBackground(
     const lumDiff = Math.abs(lumA - lumB);
     const minShare = Math.min(cA.count, cB.count) / opaqueCount;
     if (
-      chromaA <= 18 &&
-      chromaB <= 18 &&
-      lumA >= 90 &&
-      lumB >= 90 &&
-      lumDiff >= 6 &&
-      lumDiff <= 115 &&
-      minShare >= 0.14
+      chromaA <= 24 &&
+      chromaB <= 24 &&
+      lumDiff >= 5 &&
+      lumDiff <= 130 &&
+      minShare >= 0.12
     ) {
       isCheckerboardBg = true;
     }
   }
 
+  // Interior graphic flatness check: logos/crests/badges have many flat uniform color runs
+  let flatPairs = 0;
+  let totalPairs = 0;
+  const gStepX = Math.max(2, Math.floor(width / 28));
+  const gStepY = Math.max(2, Math.floor(height / 28));
+  for (let y = gStepY; y < height - gStepY; y += gStepY) {
+    for (let x = gStepX; x < width - gStepX; x += gStepX) {
+      const p1 = (y * width + x) * 4;
+      const p2 = (y * width + Math.min(width - 1, x + 2)) * 4;
+      totalPairs++;
+      if (
+        colorDistance(
+          data[p1],
+          data[p1 + 1],
+          data[p1 + 2],
+          data[p2],
+          data[p2 + 1],
+          data[p2 + 2]
+        ) <= 4.5
+      ) {
+        flatPairs++;
+      }
+    }
+  }
+  const flatRatio = totalPairs > 0 ? flatPairs / totalPairs : 0;
+  const looksLikeGraphic = flatRatio >= 0.42;
+
   // Solid-background detection:
-  // Catches normal logos (high top1Ratio) AND tight-cropped circular football crests
-  // that touch all 4 edges (all 4 corners match cleanly even if border share is ~45%)!
+  // Catches clean solid logos, tight-cropped football crests touching all 4 edges,
+  // slightly JPEG-noisy or softly vignetted logo backdrops, and graphic emblems.
   const allCornersFlatSolid =
-    maxAgreeingCorners === 4 && agreedCornerStdDev <= 14;
+    maxAgreeingCorners === 4 && agreedCornerStdDev <= 24;
   const threeCornersFlatSolid =
-    maxAgreeingCorners >= 3 && agreedCornerStdDev <= 12;
+    maxAgreeingCorners >= 3 && agreedCornerStdDev <= 18;
+  const twoCornersGraphic =
+    maxAgreeingCorners >= 2 && agreedCornerStdDev <= 10 && looksLikeGraphic;
 
   const isSolidBg =
-    (top1Ratio >= 0.66 && noiseStdDev <= 16) ||
-    (allCornersFlatSolid && top1Ratio >= 0.4) ||
-    (threeCornersFlatSolid && top1Ratio >= 0.56);
+    (top1Ratio >= 0.6 && noiseStdDev <= 24) ||
+    (allCornersFlatSolid && top1Ratio >= 0.34) ||
+    (threeCornersFlatSolid && top1Ratio >= 0.48) ||
+    (twoCornersGraphic && top1Ratio >= 0.45);
 
   const isGradientBg =
     !isSolidBg &&
     !isCheckerboardBg &&
-    gradRatio >= 0.86 &&
-    avgBorderJump <= 18;
+    gradRatio >= 0.8 &&
+    avgBorderJump <= (looksLikeGraphic ? 26 : 18);
 
   const isSolidOrGraphicBg =
     isAlreadyTransparent || isSolidBg || isGradientBg || isCheckerboardBg;
 
-  // CRITICAL: For solid backgrounds, use ONLY the SINGLE true background color!
-  // Never add logo edge colors touching the border to the background palette!
+  // CRITICAL: For solid backgrounds, use ONLY the SINGLE modal background color!
+  // Never average shadow outliers or add logo edge colors touching the border.
   let palette: RgbCluster[];
   if (isCheckerboardBg) {
     palette = [clusters[0], clusters[1]];
+  } else if (
+    clusters.length > 0 &&
+    allCornersFlatSolid &&
+    colorDistance(
+      clusters[0].r,
+      clusters[0].g,
+      clusters[0].b,
+      agreedCornerColor[0],
+      agreedCornerColor[1],
+      agreedCornerColor[2]
+    ) <= 28
+  ) {
+    palette = [clusters[0]];
   } else if (allCornersFlatSolid) {
     palette = [
       {
@@ -757,7 +900,7 @@ export async function applyCutoutEdgePolish(
         origData = null;
       }
     }
-    fillEnclosedHolesInImageData(data, origData, width, height, 135);
+    fillEnclosedHolesInImageData(data, origData, width, height, 85);
   }
 
   const alpha = new Uint8ClampedArray(totalPixels);
@@ -1169,6 +1312,65 @@ function runPrecisionExteriorCutout(
       if (y > 0) tryPush(idx - width);
       if (y < height - 1) tryPush(idx + width);
     }
+
+    // Peel sticking-out JPEG ringing / torn-paper teeth along the outer border
+    // (runs strictly on pixels adjacent to exterior background with low bg distance
+    // so solid outlines & colored borders stay 100% untouched!)
+    const ringingLimit = Math.max(tolDist * 2.4, 68);
+    const hardRingingDist = tolDist * 1.45;
+    const toPeel: number[] = [];
+    for (let pass = 0; pass < 3; pass++) {
+      toPeel.length = 0;
+      for (let y = 1; y < height - 1; y++) {
+        const row = y * width;
+        for (let x = 1; x < width - 1; x++) {
+          const idx = row + x;
+          if (bgMask[idx]) continue;
+
+          // Only examine pixels touching the exterior background
+          const n4 =
+            bgMask[idx - 1] +
+            bgMask[idx + 1] +
+            bgMask[idx - width] +
+            bgMask[idx + width];
+          if (n4 === 0) continue;
+
+          const p = idx * 4;
+          const r = data[p];
+          const g = data[p + 1];
+          const b = data[p + 2];
+          if (enforceChromaWall && colorChroma(r, g, b) > maxAllowedChroma + 10) {
+            continue;
+          }
+
+          const { dist: d } = minPaletteDistance(r, g, b, palette);
+          if (d > ringingLimit) continue;
+
+          const n8 =
+            n4 +
+            bgMask[idx - width - 1] +
+            bgMask[idx - width + 1] +
+            bgMask[idx + width - 1] +
+            bgMask[idx + width + 1];
+          if (n8 >= 4 || d <= hardRingingDist) {
+            toPeel.push(idx);
+          }
+        }
+      }
+      if (toPeel.length === 0) break;
+      for (let k = 0; k < toPeel.length; k++) {
+        const pIdx = toPeel[k];
+        bgMask[pIdx] = 1;
+        alphaMask[pIdx] = 0;
+      }
+    }
+
+    // Seal broken crest borders & cropped shield tips (e.g. diagonal white stripes
+    // leaking through a thin outline or touching the cropped bottom edge of the image).
+    // Runs on the CLEAN peeled outer border strictly when Protect Inside is enabled!
+    if (settings.fillHoles !== false) {
+      protectInteriorBySilhouetteRays(bgMask, alphaMask, data, width, height);
+    }
   }
 
   // Copy original RGB verbatim so interior pixels NEVER change by even 1 value!
@@ -1272,13 +1474,14 @@ function runPrecisionExteriorCutout(
 
       const proj = ((r - bgR) * vx + (g - bgG) * vy + (b - bgB) * vz) / lenSq;
       // Only treat as anti-aliased fringe when clearly blended between bg and fg
-      if (proj > 0 && proj < 0.88) {
-        const cleanAlpha = proj < 0.12 ? 0 : proj;
+      if (proj > 0 && proj < 0.92) {
+        // Slightly tighter floor so faint pale JPEG edge pixels drop cleanly to 0
+        const cleanAlpha = proj < 0.18 ? 0 : proj > 0.9 ? 1 : proj;
         const nextA = Math.min(origA, Math.round(origA * cleanAlpha));
         alphaMask[idx] = nextA;
-        if (nextA > 0 && nextA < 235) {
-          // Unmix outer background halo tint back toward true foreground color
-          const blend = Math.max(0.35, 1 - cleanAlpha * 0.65);
+        if (nextA > 0 && nextA < 245) {
+          // Pull semi-transparent outer edge RGB strongly to solid foreground color (zero white halo!)
+          const blend = Math.max(0.55, 1 - cleanAlpha * 0.45);
           outRgb[idx * 3] = Math.round(r * (1 - blend) + fgR * blend);
           outRgb[idx * 3 + 1] = Math.round(g * (1 - blend) + fgG * blend);
           outRgb[idx * 3 + 2] = Math.round(b * (1 - blend) + fgB * blend);
@@ -1287,8 +1490,49 @@ function runPrecisionExteriorCutout(
     }
   }
 
-  // Only remove tiny isolated JPEG dust dots (<= 6px)
-  removeTinySpeckles(alphaMask, width, height, 6);
+  // Only remove tiny isolated JPEG dust dots (<= 10px)
+  removeTinySpeckles(alphaMask, width, height, 10);
+
+  // Contour-preserving straight-edge anti-aliasing (eliminates jagged stair-steps / torn paper!)
+  // Touches ONLY outer contour pixels next to transparency — interior pixels stay 100% untouched.
+  const srcAlpha = new Uint8ClampedArray(alphaMask);
+  for (let y = 1; y < height - 1; y++) {
+    const row = y * width;
+    for (let x = 1; x < width - 1; x++) {
+      const idx = row + x;
+      const a = srcAlpha[idx];
+      const touchesTransparent =
+        srcAlpha[idx - 1] < 24 ||
+        srcAlpha[idx + 1] < 24 ||
+        srcAlpha[idx - width] < 24 ||
+        srcAlpha[idx + width] < 24;
+      if (!touchesTransparent) continue;
+      if (a === 0 && !bgMask[idx]) continue;
+
+      const avg =
+        (srcAlpha[idx] * 4 +
+          srcAlpha[idx - 1] * 2 +
+          srcAlpha[idx + 1] * 2 +
+          srcAlpha[idx - width] * 2 +
+          srcAlpha[idx + width] * 2 +
+          srcAlpha[idx - width - 1] +
+          srcAlpha[idx - width + 1] +
+          srcAlpha[idx + width - 1] +
+          srcAlpha[idx + width + 1]) /
+        16;
+
+      // Crisp S-curve keeps lines vector-sharp while removing stair-step notches
+      if (a > 0) {
+        const n = avg / 255;
+        const crisp =
+          n < 0.5
+            ? Math.pow(n * 2, 1.45) * 0.5
+            : 1 - Math.pow((1 - n) * 2, 1.45) * 0.5;
+        const nextA = Math.round(crisp * 255);
+        alphaMask[idx] = nextA < 36 ? 0 : nextA > 235 ? 255 : nextA;
+      }
+    }
+  }
 
   const outCanvas = document.createElement('canvas');
   outCanvas.width = width;

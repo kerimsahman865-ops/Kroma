@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
+  AspectRatio,
   BackdropConfig,
   BackgroundRemovalSettings,
   BlendMode,
@@ -14,6 +15,7 @@ import {
   Transform,
 } from '../../types/kroma';
 import { FILM_LUTS, FONT_CATEGORIES, FONT_LIBRARY } from '../../utils/kromaPresets';
+import { QUICK_COLOR_SWATCHES } from '../../utils/kromaElements';
 import { drawRgbParade } from '../../utils/kromaEngine';
 import {
   BgRemovalProgress,
@@ -45,6 +47,11 @@ import {
   Paintbrush,
   Eye,
   Menu,
+  CopyPlus,
+  ArrowUpToLine,
+  ArrowDownToLine,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
 } from 'lucide-react';
 
 export type InspectorTab = 'color' | 'optics' | 'lut' | 'text' | 'shape' | 'backdrop' | 'audio' | 'animate' | 'transform';
@@ -77,6 +84,12 @@ interface KromaInspectorProps {
   bgProcessingClipId?: string | null;
   bgProgress?: BgRemovalProgress | null;
   bgError?: string | null;
+  aspectRatio?: AspectRatio;
+  onDuplicateClip?: (clipId: string) => void;
+  onDeleteClip?: (clipId: string) => void;
+  onBringToFront?: (clipId: string) => void;
+  onSendToBack?: (clipId: string) => void;
+  onReorderLayer?: (clipId: string, dir: 'up' | 'down') => void;
 }
 
 export const KromaInspector: React.FC<KromaInspectorProps> = ({
@@ -103,6 +116,12 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
   bgProcessingClipId,
   bgProgress,
   bgError,
+  aspectRatio = '16:9',
+  onDuplicateClip,
+  onDeleteClip,
+  onBringToFront,
+  onSendToBack,
+  onReorderLayer,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('color');
   const [showScope, setShowScope] = useState(false);
@@ -154,7 +173,7 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
   if (!selectedClip) {
     return (
-      <aside className="w-[312px] bg-[#232323] border border-[#353535] flex flex-col select-none shrink-0 overflow-hidden">
+      <aside className="w-[332px] bg-[#232323] border border-[#353535] flex flex-col select-none shrink-0 overflow-hidden">
         <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center shrink-0">
           <div className="h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] bg-[#232323] text-[11.5px] font-medium text-[#EBEBEB]">
             <span>Effect Controls</span>
@@ -213,8 +232,157 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
     setTimeout(() => setPresetSavedNotice(false), 1800);
   };
 
+  const logicalRes =
+    aspectRatio === '9:16'
+      ? { w: 1080, h: 1920 }
+      : aspectRatio === '1:1'
+      ? { w: 1080, h: 1080 }
+      : aspectRatio === '4:5'
+      ? { w: 1080, h: 1350 }
+      : aspectRatio === '2.39:1'
+      ? { w: 1920, h: 803 }
+      : { w: 1920, h: 1080 };
+
+  const alignClipOnCanvas = (posX: -1 | 0 | 1, posY: -1 | 0 | 1) => {
+    const padX = Math.round(logicalRes.w * 0.28);
+    const padY = Math.round(logicalRes.h * 0.28);
+    onUpdateTransform(selectedClip.id, {
+      x: posX * padX,
+      y: posY * padY,
+    });
+  };
+
+  const TEXT_QUICK_STYLES: { label: string; patch: Partial<TextLayer> }[] = [
+    { label: 'Clean White', patch: { color: '#FFFFFF', gradientEnabled: false, strokeWidth: 0, glow: 0, shadowBlur: 12, shadowColor: 'rgba(0,0,0,0.65)', backgroundOpacity: 0 } },
+    { label: 'Bold Outline', patch: { color: '#FFFFFF', gradientEnabled: false, strokeColor: '#000000', strokeWidth: 6, glow: 0, shadowBlur: 8, backgroundOpacity: 0 } },
+    { label: 'Gold Luxe', patch: { color: '#FEF08A', gradientEnabled: true, gradientColor2: '#D97706', strokeColor: '#451A03', strokeWidth: 2, glow: 12, glowColor: '#F59E0B', backgroundOpacity: 0 } },
+    { label: 'Electric Blue', patch: { color: '#FFFFFF', gradientEnabled: true, gradientColor2: '#38BDF8', strokeWidth: 0, glow: 18, glowColor: '#1473E6', backgroundOpacity: 0 } },
+    { label: 'Neon Pink', patch: { color: '#FDE68A', gradientEnabled: false, strokeColor: '#EC4899', strokeWidth: 2, glow: 24, glowColor: '#EC4899', backgroundOpacity: 0 } },
+    { label: 'Sports Red', patch: { color: '#FFFFFF', gradientEnabled: false, strokeColor: '#000000', strokeWidth: 4, glow: 0, backgroundColor: '#DC2626', backgroundOpacity: 1, backgroundPadding: 14, backgroundRadius: 4 } },
+    { label: 'Dark Plate', patch: { color: '#FFFFFF', gradientEnabled: false, strokeWidth: 0, glow: 0, backgroundColor: '#0A0A0A', backgroundOpacity: 0.86, backgroundPadding: 14, backgroundRadius: 8 } },
+    { label: 'Yellow Badge', patch: { color: '#111111', gradientEnabled: false, strokeWidth: 0, glow: 0, shadowBlur: 0, backgroundColor: '#FACC15', backgroundOpacity: 1, backgroundPadding: 14, backgroundRadius: 6 } },
+    { label: 'Fire Glow', patch: { color: '#FEF08A', gradientEnabled: true, gradientColor2: '#EF4444', strokeWidth: 0, glow: 20, glowColor: '#F97316', backgroundOpacity: 0 } },
+    { label: 'Emerald Mint', patch: { color: '#ECFDF5', gradientEnabled: true, gradientColor2: '#10B981', strokeWidth: 0, glow: 14, glowColor: '#10B981', backgroundOpacity: 0 } },
+  ];
+
+  const renderQuickActionsAndAlign = () => (
+    <div className="space-y-2.5 pt-2 border-t border-[#353535]">
+      <span className="text-[10.5px] font-semibold text-[#C6C6C6] block">Quick Align on Canvas</span>
+      <div className="grid grid-cols-3 gap-1">
+        {(
+          [
+            ['TL', -1, -1], ['TC', 0, -1], ['TR', 1, -1],
+            ['ML', -1, 0],  ['CC', 0, 0],  ['MR', 1, 0],
+            ['BL', -1, 1],  ['BC', 0, 1],  ['BR', 1, 1],
+          ] as const
+        ).map(([lbl, px, py]) => (
+          <button
+            key={lbl}
+            type="button"
+            onClick={() => alignClipOnCanvas(px, py)}
+            className="py-1 rounded-[2px] bg-[#1C1C1C] hover:bg-[#1473E6] border border-[#353535] hover:border-[#1473E6] text-[9.5px] font-mono text-[#C6C6C6] hover:text-white transition-colors cursor-pointer"
+            title={`Align ${lbl}`}
+          >
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={() => onUpdateTransform(selectedClip.id, { x: 0 })}
+          className="flex items-center justify-center gap-1 py-1 rounded-[2px] bg-[#1C1C1C] hover:bg-[#2E2E2E] border border-[#353535] text-[10.5px] text-[#C6C6C6] hover:text-white cursor-pointer"
+        >
+          <AlignCenterHorizontal className="w-3 h-3" />
+          Center H
+        </button>
+        <button
+          type="button"
+          onClick={() => onUpdateTransform(selectedClip.id, { y: 0 })}
+          className="flex items-center justify-center gap-1 py-1 rounded-[2px] bg-[#1C1C1C] hover:bg-[#2E2E2E] border border-[#353535] text-[10.5px] text-[#C6C6C6] hover:text-white cursor-pointer"
+        >
+          <AlignCenterVertical className="w-3 h-3" />
+          Center V
+        </button>
+      </div>
+
+      {(onDuplicateClip || onBringToFront || onSendToBack || onDeleteClip) && (
+        <div className="space-y-1.5 pt-1">
+          <span className="text-[10.5px] font-semibold text-[#C6C6C6] block">Layer Actions</span>
+          <div className="grid grid-cols-4 gap-1">
+            {onBringToFront && (
+              <button
+                type="button"
+                onClick={() => onBringToFront(selectedClip.id)}
+                className="flex flex-col items-center gap-0.5 py-1.5 rounded-[2px] bg-[#1C1C1C] hover:bg-[#2E2E2E] border border-[#353535] text-[9.5px] text-[#C6C6C6] hover:text-white cursor-pointer"
+                title="Bring to Front"
+              >
+                <ArrowUpToLine className="w-3.5 h-3.5" />
+                Front
+              </button>
+            )}
+            {onSendToBack && (
+              <button
+                type="button"
+                onClick={() => onSendToBack(selectedClip.id)}
+                className="flex flex-col items-center gap-0.5 py-1.5 rounded-[2px] bg-[#1C1C1C] hover:bg-[#2E2E2E] border border-[#353535] text-[9.5px] text-[#C6C6C6] hover:text-white cursor-pointer"
+                title="Send to Back"
+              >
+                <ArrowDownToLine className="w-3.5 h-3.5" />
+                Back
+              </button>
+            )}
+            {onDuplicateClip && (
+              <button
+                type="button"
+                onClick={() => onDuplicateClip(selectedClip.id)}
+                className="flex flex-col items-center gap-0.5 py-1.5 rounded-[2px] bg-[#1C1C1C] hover:bg-[#2E2E2E] border border-[#353535] text-[9.5px] text-[#C6C6C6] hover:text-white cursor-pointer"
+                title="Duplicate Layer"
+              >
+                <CopyPlus className="w-3.5 h-3.5" />
+                Copy
+              </button>
+            )}
+            {onDeleteClip && (
+              <button
+                type="button"
+                onClick={() => onDeleteClip(selectedClip.id)}
+                className="flex flex-col items-center gap-0.5 py-1.5 rounded-[2px] bg-[#1C1C1C] hover:bg-[#DC2626] border border-[#353535] hover:border-[#DC2626] text-[9.5px] text-[#F87171] hover:text-white cursor-pointer"
+                title="Delete Layer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete
+              </button>
+            )}
+          </div>
+          {onReorderLayer && (
+            <div className="grid grid-cols-2 gap-1">
+              <button
+                type="button"
+                onClick={() => onReorderLayer(selectedClip.id, 'up')}
+                className="flex items-center justify-center gap-1 py-1 rounded-[2px] bg-[#1C1C1C] hover:bg-[#2E2E2E] border border-[#353535] text-[10px] text-[#B8B8B8] hover:text-white cursor-pointer"
+              >
+                <ChevronUp className="w-3 h-3" />
+                Forward
+              </button>
+              <button
+                type="button"
+                onClick={() => onReorderLayer(selectedClip.id, 'down')}
+                className="flex items-center justify-center gap-1 py-1 rounded-[2px] bg-[#1C1C1C] hover:bg-[#2E2E2E] border border-[#353535] text-[10px] text-[#B8B8B8] hover:text-white cursor-pointer"
+              >
+                <ChevronDown className="w-3 h-3" />
+                Backward
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <aside className="w-[312px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden">
+    <aside className="w-[332px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden">
       {/* Docked Premiere Pro Effect Controls Tab Bar */}
       <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
         <div className="h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] bg-[#232323] text-[11.5px] font-medium text-[#EBEBEB]">
@@ -591,10 +759,38 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
           </div>
         )}
 
-        {/* SHAPE EDITOR */}
+        {/* SHAPE & ELEMENT EDITOR */}
         {isShapeClip && sc && activeTab === 'shape' && (
           <div className="space-y-4">
-            <span className="text-[11px] font-semibold text-[#C6C6C6] block">Shape Properties</span>
+            <span className="text-[11px] font-semibold text-[#C6C6C6] block">
+              {sc.shape === 'custom_svg' ? 'Element Properties' : 'Shape Properties'}
+            </span>
+
+            {/* Quick Color Swatches */}
+            <div className="space-y-1.5">
+              <span className="text-[10px] text-[#8A8A8A] block">Quick Colors</span>
+              <div className="grid grid-cols-6 gap-1.5">
+                {QUICK_COLOR_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() =>
+                      onUpdateShapeConfig(selectedClip.id, {
+                        fillColor: hex,
+                        fillOpacity: sc.fillOpacity <= 0 ? 1 : sc.fillOpacity,
+                      })
+                    }
+                    className={`h-6 rounded-[2px] border cursor-pointer transition-transform hover:scale-105 ${
+                      sc.fillColor.toLowerCase() === hex.toLowerCase()
+                        ? 'border-white ring-1 ring-[#1473E6]'
+                        : 'border-[#454545]'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                    title={hex}
+                  />
+                ))}
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -629,25 +825,70 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <span className="text-[10px] text-[#8A8A8A] block mb-1">Fill Color</span>
-                <input
-                  type="color"
-                  value={sc.fillColor}
-                  onChange={(e) => onUpdateShapeConfig(selectedClip.id, { fillColor: e.target.value })}
-                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
-                />
+            {/* Gradient toggle + Color pickers */}
+            <div className="space-y-2 border-t border-[#353535] pt-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-medium text-[#C6C6C6]">Fill & Gradient</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateShapeConfig(selectedClip.id, {
+                      gradientEnabled: !sc.gradientEnabled,
+                      fillColor2: sc.fillColor2 || '#38BDF8',
+                    })
+                  }
+                  className={`px-2 py-0.5 rounded-[2px] text-[10px] border cursor-pointer transition-colors ${
+                    sc.gradientEnabled
+                      ? 'bg-[#1473E6] text-white border-[#1473E6]'
+                      : 'border-[#424242] text-[#9E9E9E] hover:text-white'
+                  }`}
+                >
+                  Gradient
+                </button>
               </div>
-              <div>
-                <span className="text-[10px] text-[#8A8A8A] block mb-1">Stroke Color</span>
-                <input
-                  type="color"
-                  value={sc.strokeColor}
-                  onChange={(e) => onUpdateShapeConfig(selectedClip.id, { strokeColor: e.target.value })}
-                  className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
-                />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="text-[10px] text-[#8A8A8A] block mb-1">Fill Color</span>
+                  <input
+                    type="color"
+                    value={sc.fillColor}
+                    onChange={(e) => onUpdateShapeConfig(selectedClip.id, { fillColor: e.target.value })}
+                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
+                  />
+                </div>
+                {sc.gradientEnabled ? (
+                  <div>
+                    <span className="text-[10px] text-[#8A8A8A] block mb-1">Gradient End</span>
+                    <input
+                      type="color"
+                      value={sc.fillColor2 || '#38BDF8'}
+                      onChange={(e) => onUpdateShapeConfig(selectedClip.id, { fillColor2: e.target.value })}
+                      className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <span className="text-[10px] text-[#8A8A8A] block mb-1">Stroke Color</span>
+                    <input
+                      type="color"
+                      value={sc.strokeColor}
+                      onChange={(e) => onUpdateShapeConfig(selectedClip.id, { strokeColor: e.target.value })}
+                      className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
+                    />
+                  </div>
+                )}
               </div>
+              {sc.gradientEnabled && (
+                <div>
+                  <span className="text-[10px] text-[#8A8A8A] block mb-1">Stroke Color</span>
+                  <input
+                    type="color"
+                    value={sc.strokeColor}
+                    onChange={(e) => onUpdateShapeConfig(selectedClip.id, { strokeColor: e.target.value })}
+                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
+                  />
+                </div>
+              )}
             </div>
 
             <div>
@@ -681,20 +922,51 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               />
             </div>
 
-            <div>
-              <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
-                <span>Corner Radius</span>
-                <span className="font-mono">{sc.cornerRadius}px</span>
+            {sc.shape !== 'custom_svg' && (
+              <div>
+                <div className="flex justify-between text-[11px] text-[#9E9E9E] mb-1">
+                  <span>Corner Radius</span>
+                  <span className="font-mono">{sc.cornerRadius}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="200"
+                  value={sc.cornerRadius}
+                  onChange={(e) => onUpdateShapeConfig(selectedClip.id, { cornerRadius: Number(e.target.value) })}
+                  className="kroma-slider w-full"
+                />
               </div>
-              <input
-                type="range"
-                min="0"
-                max="200"
-                value={sc.cornerRadius}
-                onChange={(e) => onUpdateShapeConfig(selectedClip.id, { cornerRadius: Number(e.target.value) })}
-                className="kroma-slider w-full"
-              />
+            )}
+
+            {/* Glow / Drop Shadow */}
+            <div className="space-y-2 border-t border-[#353535] pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex-1">
+                  <div className="flex justify-between text-[10.5px] text-[#9E9E9E] mb-1">
+                    <span>Glow / Shadow</span>
+                    <span className="font-mono">{sc.glow || 0}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="60"
+                    value={sc.glow || 0}
+                    onChange={(e) => onUpdateShapeConfig(selectedClip.id, { glow: Number(e.target.value) })}
+                    className="kroma-slider w-full"
+                  />
+                </div>
+                <input
+                  type="color"
+                  value={sc.glowColor || sc.fillColor}
+                  onChange={(e) => onUpdateShapeConfig(selectedClip.id, { glowColor: e.target.value })}
+                  className="w-8 h-7 mt-3 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
+                  title="Glow / shadow color"
+                />
+              </div>
             </div>
+
+            {renderQuickActionsAndAlign()}
           </div>
         )}
 
@@ -1057,17 +1329,39 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   {/* Edge Refinement controls after background is removed */}
                   {isRemoved && (
                     <div className="space-y-2.5 pt-1.5 border-t border-[#353535]">
-                      {/* Strategy status line */}
-                      {isSmartMode && bgSettings.lastStrategy && (
-                        <div className="flex items-center justify-between text-[10px] text-[#9E9E9E]">
-                          <span>Engine Used</span>
-                          <span className="font-mono text-[#DCDCDC]">
-                            {bgSettings.lastStrategy === 'logo'
-                              ? 'Precision Logo Cut'
-                              : bgSettings.lastStrategy === 'color'
-                              ? 'Color Key'
-                              : 'AI Subject Cut'}
-                          </span>
+                      {/* Strategy status line + 1-click Logo rescue if AI ran */}
+                      {(isSmartMode || isAiMode) && bgSettings.lastStrategy && (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] text-[#9E9E9E]">
+                            <span>Engine Used</span>
+                            <span className="font-mono text-[#DCDCDC]">
+                              {bgSettings.lastStrategy === 'logo'
+                                ? 'Outer BG Only (Logo)'
+                                : bgSettings.lastStrategy === 'color'
+                                ? 'Color Key'
+                                : 'AI Subject Cut'}
+                            </span>
+                          </div>
+                          {bgSettings.lastStrategy === 'ai' && (
+                            <button
+                              type="button"
+                              disabled={isRemoving}
+                              onClick={() =>
+                                onRemoveBackground(
+                                  selectedClip.id,
+                                  {
+                                    mode: 'auto',
+                                    globalMatch: false,
+                                    fillHoles: true,
+                                  },
+                                  true
+                                )
+                              }
+                              className="w-full py-1 px-2 rounded-[2px] bg-[#2D2D2D] hover:bg-[#3A3A3A] border border-[#454545] text-[#EBEBEB] text-[10px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              Logo got cut inside? Switch to Outer BG Only
+                            </button>
+                          )}
                         </div>
                       )}
 
@@ -1452,6 +1746,23 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               />
             </div>
 
+            {/* One-click Text Style Presets */}
+            <div className="space-y-1.5">
+              <span className="text-[10.5px] font-semibold text-[#C6C6C6] block">Quick Style Presets</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {TEXT_QUICK_STYLES.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => onUpdateTextConfig(selectedClip.id, preset.patch)}
+                    className="py-1.5 px-2 rounded-[2px] bg-[#1C1C1C] hover:bg-[#2E2E2E] border border-[#353535] hover:border-[#1473E6] text-[10.5px] font-medium text-[#DCDCDC] text-left truncate cursor-pointer transition-colors"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* 102 Font Browser Trigger */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -1566,17 +1877,25 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   <Italic className="w-3.5 h-3.5" />
                 </button>
                 <button
+                  type="button"
                   onClick={() =>
                     onUpdateTextConfig(selectedClip.id, {
-                      textTransform: tc.textTransform === 'uppercase' ? 'none' : 'uppercase',
+                      textTransform:
+                        tc.textTransform === 'uppercase'
+                          ? 'lowercase'
+                          : tc.textTransform === 'lowercase'
+                          ? 'none'
+                          : 'uppercase',
                     })
                   }
-                  className={`flex-1 py-1 flex items-center justify-center rounded text-[10px] font-mono font-bold transition-colors ${
-                    tc.textTransform === 'uppercase' ? 'bg-[#1473E6] text-white' : 'text-[#9E9E9E] hover:text-[#DCDCDC]'
+                  className={`flex-1 py-1 flex items-center justify-center rounded text-[10px] font-mono font-bold transition-colors cursor-pointer ${
+                    tc.textTransform && tc.textTransform !== 'none'
+                      ? 'bg-[#1473E6] text-white'
+                      : 'text-[#9E9E9E] hover:text-[#DCDCDC]'
                   }`}
-                  title="Uppercase"
+                  title="Cycle Case (Aa / AA / aa)"
                 >
-                  AA
+                  {tc.textTransform === 'uppercase' ? 'AA' : tc.textTransform === 'lowercase' ? 'aa' : 'Aa'}
                 </button>
                 <button
                   onClick={() =>
@@ -1811,6 +2130,60 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="text-[10px] text-[#8A8A8A] block mb-1">Shadow Color</span>
+                  <input
+                    type="color"
+                    value={tc.shadowColor?.startsWith('#') ? tc.shadowColor : '#000000'}
+                    onChange={(e) => onUpdateTextConfig(selectedClip.id, { shadowColor: e.target.value })}
+                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
+                  />
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#8A8A8A] block mb-1">Glow Color</span>
+                  <input
+                    type="color"
+                    value={tc.glowColor || tc.color || '#1473E6'}
+                    onChange={(e) => onUpdateTextConfig(selectedClip.id, { glowColor: e.target.value })}
+                    className="w-full h-7 bg-transparent cursor-pointer rounded border border-[#3A3A3A]"
+                  />
+                </div>
+              </div>
+
+              {(tc.shadowBlur || 0) > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
+                      <span>Shadow X</span>
+                      <span className="font-mono">{tc.shadowOffsetX || 0}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-24"
+                      max="24"
+                      value={tc.shadowOffsetX || 0}
+                      onChange={(e) => onUpdateTextConfig(selectedClip.id, { shadowOffsetX: Number(e.target.value) })}
+                      className="kroma-slider w-full"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] text-[#9E9E9E] mb-1">
+                      <span>Shadow Y</span>
+                      <span className="font-mono">{tc.shadowOffsetY ?? 4}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-24"
+                      max="24"
+                      value={tc.shadowOffsetY ?? 4}
+                      onChange={(e) => onUpdateTextConfig(selectedClip.id, { shadowOffsetY: Number(e.target.value) })}
+                      className="kroma-slider w-full"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
                 <span className="text-[11px] font-medium text-[#9E9E9E] block mb-1.5">Entrance Animation</span>
                 <select
@@ -1835,6 +2208,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 </select>
               </div>
             </div>
+
+            {renderQuickActionsAndAlign()}
           </div>
         )}
 
@@ -1998,6 +2373,27 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                 Flip Y
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateTransform(selectedClip.id, {
+                  x: 0,
+                  y: 0,
+                  scale: 1,
+                  rotation: 0,
+                  opacity: 1,
+                  flipX: false,
+                  flipY: false,
+                })
+              }
+              className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-[2px] border border-[#3A3A3A] hover:border-[#555555] bg-[#1C1C1C] hover:bg-[#2E2E2E] text-[11px] font-medium text-[#C6C6C6] hover:text-white cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reset Transform
+            </button>
+
+            {renderQuickActionsAndAlign()}
           </div>
         )}
       </div>

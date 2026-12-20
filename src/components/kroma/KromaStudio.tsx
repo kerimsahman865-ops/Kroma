@@ -35,6 +35,8 @@ import { KromaLauncherModal, StudioAppId } from './KromaLauncherModal';
 import { KromaProjectsScreen } from './KromaProjectsScreen';
 import { KromaCommandPalette, CommandItem } from './KromaCommandPalette';
 import { KromaCutoutBrushModal } from './KromaCutoutBrushModal';
+import { KromaUpdateModal } from './KromaUpdateModal';
+import { ContextMenuState, KromaContextMenu } from './KromaContextMenu';
 import {
   KromaProject,
   createNewProject,
@@ -143,6 +145,8 @@ export const KromaStudio: React.FC = () => {
   const [bgError, setBgError] = useState<string | null>(null);
   const [touchUpClipId, setTouchUpClipId] = useState<string | null>(null);
   const [compareClipId, setCompareClipId] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [clipboardClip, setClipboardClip] = useState<KromaClip | null>(null);
   const aiCutoutCacheRef = useRef<Map<string, string>>(new Map());
 
   const pushHistory = (newClips: KromaClip[]) => {
@@ -308,7 +312,23 @@ export const KromaStudio: React.FC = () => {
         return;
       }
 
-      if (e.code === 'Space') {
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC') {
+        if (selectedClipId) {
+          e.preventDefault();
+          const target = clips.find((c) => c.id === selectedClipId);
+          if (target) setClipboardClip(target);
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyV') {
+        if (clipboardClip) {
+          e.preventDefault();
+          handlePasteClip();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
+        if (selectedClipId) {
+          e.preventDefault();
+          handleDuplicateClip(selectedClipId);
+        }
+      } else if (e.code === 'Space') {
         if (activeApp === 'photo') return;
         e.preventDefault();
         togglePlay();
@@ -321,6 +341,7 @@ export const KromaStudio: React.FC = () => {
         setActiveTool((t) => (t === 'brush' ? 'select' : 'brush'));
       } else if (e.code === 'KeyV' || e.code === 'Escape') {
         setActiveTool('select');
+        setContextMenu(null);
       } else if (e.code === 'KeyT') {
         setActiveTool('transform');
       } else if (e.code === 'Delete' || e.code === 'Backspace') {
@@ -348,7 +369,7 @@ export const KromaStudio: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeApp, togglePlay, selectedClipId, currentTime, sequenceDuration, historyIndex, history]);
+  }, [activeApp, togglePlay, selectedClipId, currentTime, sequenceDuration, historyIndex, history, clips, clipboardClip]);
 
   const getTargetClipId = useCallback((): string | null => {
     if (selectedClipId && clips.some((c) => c.id === selectedClipId)) {
@@ -457,13 +478,14 @@ export const KromaStudio: React.FC = () => {
   ) => {
     const quality = settings.aiQuality || 'hd';
     const srcSig = `${sourceUrl.slice(0, 64)}:${sourceUrl.length}`;
+    const fh = settings.fillHoles === false ? 0 : 1;
     if (settings.mode === 'ai') {
       return `${clipId}::ai::${quality}::${srcSig}`;
     }
     if (settings.mode === 'color') {
-      return `${clipId}::color::${settings.targetColor}::${settings.tolerance}::${settings.globalMatch ? 1 : 0}::${srcSig}`;
+      return `${clipId}::color::${settings.targetColor}::${settings.tolerance}::${settings.globalMatch ? 1 : 0}::${fh}::${srcSig}`;
     }
-    return `${clipId}::${settings.mode}::${quality}::${settings.tolerance}::${settings.globalMatch ? 1 : 0}::${srcSig}`;
+    return `${clipId}::${settings.mode}::${quality}::${settings.tolerance}::${settings.globalMatch ? 1 : 0}::${fh}::${srcSig}`;
   };
 
   const handleRemoveBackground = async (
@@ -905,6 +927,76 @@ export const KromaStudio: React.FC = () => {
       const next = prev.map((c) => (zMap.has(c.id) ? { ...c, zIndex: zMap.get(c.id) } : c));
       pushHistory(next);
       return next;
+    });
+  };
+
+  const handleBringToFront = (clipId: string) => {
+    const trackWeight: Record<string, number> = { v1: 100, v2: 200, text: 300, audio: 0 };
+    setClips((prev) => {
+      const maxZ = prev.reduce((max, c) => {
+        const w = typeof c.zIndex === 'number' ? c.zIndex : trackWeight[c.trackId] ?? 100;
+        return Math.max(max, w);
+      }, 100);
+      const next = prev.map((c) => (c.id === clipId ? { ...c, zIndex: maxZ + 10 } : c));
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleSendToBack = (clipId: string) => {
+    const trackWeight: Record<string, number> = { v1: 100, v2: 200, text: 300, audio: 0 };
+    setClips((prev) => {
+      const minZ = prev.reduce((min, c) => {
+        if (c.kind === 'audio' || c.kind === 'backdrop') return min;
+        const w = typeof c.zIndex === 'number' ? c.zIndex : trackWeight[c.trackId] ?? 100;
+        return Math.min(min, w);
+      }, 100);
+      const next = prev.map((c) => (c.id === clipId ? { ...c, zIndex: minZ - 10 } : c));
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const handleCopyClip = (clipId: string) => {
+    const found = clips.find((c) => c.id === clipId);
+    if (found) setClipboardClip(found);
+  };
+
+  const handlePasteClip = () => {
+    if (!clipboardClip) return;
+    const newId = `clip-${Date.now()}`;
+    const pasted: KromaClip = {
+      ...clipboardClip,
+      id: newId,
+      name: `${clipboardClip.name} (copy)`,
+      start: activeApp === 'photo' ? 0 : currentTime,
+      transform: {
+        ...clipboardClip.transform,
+        x: clipboardClip.transform.x + 28,
+        y: clipboardClip.transform.y + 28,
+      },
+      textConfig: clipboardClip.textConfig ? { ...clipboardClip.textConfig } : undefined,
+      shapeConfig: clipboardClip.shapeConfig ? { ...clipboardClip.shapeConfig } : undefined,
+      backdropConfig: clipboardClip.backdropConfig ? { ...clipboardClip.backdropConfig } : undefined,
+      keyframes: clipboardClip.keyframes ? clipboardClip.keyframes.map((k) => ({ ...k })) : undefined,
+    };
+    setClips((prev) => {
+      const next = [...prev, pasted];
+      pushHistory(next);
+      return next;
+    });
+    setSelectedClipId(newId);
+  };
+
+  const handleResetClipTransform = (clipId: string) => {
+    handleUpdateTransform(clipId, {
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotation: 0,
+      opacity: 1,
+      flipX: false,
+      flipY: false,
     });
   };
 
@@ -1510,30 +1602,37 @@ export const KromaStudio: React.FC = () => {
 
   if (screen === 'launcher') {
     return (
-      <KromaLauncherModal
-        isOpen={true}
-        standalone={true}
-        onClose={() => setScreen('projects')}
-        onLaunchApp={handleLaunchApp}
-      />
+      <>
+        <KromaUpdateModal />
+        <KromaLauncherModal
+          isOpen={true}
+          standalone={true}
+          onClose={() => setScreen('projects')}
+          onLaunchApp={handleLaunchApp}
+        />
+      </>
     );
   }
 
   if (screen === 'projects' && activeApp !== 'mobile') {
     return (
-      <KromaProjectsScreen
-        appId={activeApp}
-        projects={savedProjects}
-        onBackToHome={() => setScreen('launcher')}
-        onAddProject={() => handleAddProject(activeApp)}
-        onOpenProject={handleOpenProject}
-        onDeleteProject={handleDeleteProject}
-      />
+      <>
+        <KromaUpdateModal />
+        <KromaProjectsScreen
+          appId={activeApp}
+          projects={savedProjects}
+          onBackToHome={() => setScreen('launcher')}
+          onAddProject={() => handleAddProject(activeApp)}
+          onOpenProject={handleOpenProject}
+          onDeleteProject={handleDeleteProject}
+        />
+      </>
     );
   }
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[#141414] text-[#EBEBEB] overflow-hidden select-none font-sans">
+      <KromaUpdateModal />
       <KromaCommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
@@ -1565,6 +1664,51 @@ export const KromaStudio: React.FC = () => {
           cutoutUrl={touchUpClip.mediaUrl}
           onClose={() => setTouchUpClipId(null)}
           onSave={(newUrl) => handleSaveCutoutTouchUp(touchUpClip.id, newUrl)}
+        />
+      )}
+
+      {contextMenu && (
+        <KromaContextMenu
+          menu={contextMenu}
+          clip={
+            contextMenu.clipId
+              ? visibleClips.find((c) => c.id === contextMenu.clipId) || null
+              : null
+          }
+          hasClipboard={Boolean(clipboardClip)}
+          onClose={() => setContextMenu(null)}
+          onDuplicate={handleDuplicateClip}
+          onCopy={handleCopyClip}
+          onPaste={handlePasteClip}
+          onBringToFront={handleBringToFront}
+          onSendToBack={handleSendToBack}
+          onMoveLayer={handleReorderLayer}
+          onCenterH={(id) => handleUpdateTransform(id, { x: 0 })}
+          onCenterV={(id) => handleUpdateTransform(id, { y: 0 })}
+          onFlipX={(id) => {
+            const target = clips.find((c) => c.id === id);
+            if (target) handleUpdateTransform(id, { flipX: !target.transform.flipX });
+          }}
+          onFlipY={(id) => {
+            const target = clips.find((c) => c.id === id);
+            if (target) handleUpdateTransform(id, { flipY: !target.transform.flipY });
+          }}
+          onToggleHidden={handleToggleLayerHidden}
+          onResetTransform={handleResetClipTransform}
+          onDelete={handleDeleteClip}
+          onRemoveBg={(id) =>
+            handleRemoveBackground(id, {
+              mode: 'smart',
+              globalMatch: false,
+              fillHoles: true,
+            })
+          }
+          onRestoreBg={handleRestoreBackground}
+          onTouchUpBg={(id) => setTouchUpClipId(id)}
+          onAddText={() => handleAddQuickPhotoLayer('text')}
+          onOpenElements={() => setRequestedRailTab('elements')}
+          onImportImage={() => setRequestedRailTab('media')}
+          onDeselect={() => setSelectedClipId(null)}
         />
       )}
 
@@ -1681,6 +1825,8 @@ export const KromaStudio: React.FC = () => {
               onTogglePlay={togglePlay}
               onSeek={setCurrentTime}
               selectedClipId={selectedClipId}
+              onSelectClip={setSelectedClipId}
+              onOpenContextMenu={(x, y, clipId) => setContextMenu({ x, y, clipId })}
               onUpdateClipTransform={handleUpdateClipTransformDelta}
               onUpdateTransform={handleUpdateTransform}
               drawingStrokes={drawingStrokes}
@@ -1714,6 +1860,12 @@ export const KromaStudio: React.FC = () => {
                 bgProcessingClipId={bgProcessingClipId}
                 bgProgress={bgProgress}
                 bgError={bgError}
+                aspectRatio={aspectRatio}
+                onDuplicateClip={handleDuplicateClip}
+                onDeleteClip={handleDeleteClip}
+                onBringToFront={handleBringToFront}
+                onSendToBack={handleSendToBack}
+                onReorderLayer={handleReorderLayer}
               />
             )}
           </div>
@@ -1731,7 +1883,13 @@ export const KromaStudio: React.FC = () => {
                 onUpdateTransform={handleUpdateTransform}
                 onAddImageFile={handleAddPhotoFiles}
                 onAddQuickLayer={handleAddQuickPhotoLayer}
-                onRemoveBackground={(id) => handleRemoveBackground(id)}
+                onRemoveBackground={(id) =>
+                  handleRemoveBackground(id, {
+                    mode: 'smart',
+                    globalMatch: false,
+                    fillHoles: true,
+                  })
+                }
                 onRestoreBackground={handleRestoreBackground}
                 bgProcessingClipId={bgProcessingClipId}
                 bgProgress={bgProgress}

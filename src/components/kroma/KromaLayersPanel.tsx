@@ -111,12 +111,12 @@ export const KromaLayersPanel: React.FC<KromaLayersPanelProps> = ({
                   onClick={() => onRemoveBackground(selectedLayer.id)}
                   disabled={bgProcessingClipId === selectedLayer.id}
                   className="flex items-center gap-1 px-2 py-0.5 mr-1 rounded-[2px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-[10.5px] font-medium cursor-pointer disabled:opacity-70"
-                  title="Remove image background with AI"
+                  title="Remove outer background (keeps logo interiors intact)"
                 >
                   {bgProcessingClipId === selectedLayer.id ? (
                     <>
                       <Loader2 className="w-3 h-3 animate-spin" />
-                      <span>{bgProgress ? `AI ${bgProgress.percent}%` : 'AI...'}</span>
+                      <span>{bgProgress ? `${bgProgress.percent}%` : 'Cutting...'}</span>
                     </>
                   ) : (
                     <>

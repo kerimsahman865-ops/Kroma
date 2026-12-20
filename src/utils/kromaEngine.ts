@@ -1,4 +1,5 @@
 import { ColorGrading, DrawingStroke, EasingType, Keyframe, KromaClip } from '../types/kroma';
+import { buildElementSvgDataUrl } from './kromaElements';
 
 const imageElementCache = new Map<string, HTMLImageElement>();
 const videoElementCache = new Map<string, HTMLVideoElement>();
@@ -562,6 +563,17 @@ export function renderKromaFrame(
         ctx.fillStyle = sc.fillColor || '#000000';
         ctx.fillRect(-width / 2, -height / 2, width, barH);
         ctx.fillRect(-width / 2, height / 2 - barH, width, barH);
+      } else if (sc.shape === 'custom_svg' && sc.svgMarkup) {
+        const svgUrl = buildElementSvgDataUrl(sc);
+        const svgImg = getCachedImage(svgUrl);
+        if (svgImg && svgImg.naturalWidth > 0) {
+          ctx.save();
+          if (sc.svgPreserveColors) {
+            ctx.globalAlpha *= sc.fillOpacity ?? 1;
+          }
+          ctx.drawImage(svgImg, -sc.width / 2, -sc.height / 2, sc.width, sc.height);
+          ctx.restore();
+        }
       }
 
       ctx.restore();

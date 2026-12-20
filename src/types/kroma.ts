@@ -87,7 +87,8 @@ export type ShapeKind =
   | 'star'
   | 'corner_frame'
   | 'lower_third'
-  | 'letterbox';
+  | 'letterbox'
+  | 'custom_svg';
 
 export interface ShapeConfig {
   shape: ShapeKind;
@@ -102,6 +103,9 @@ export interface ShapeConfig {
   cornerRadius: number;
   glow?: number;
   glowColor?: string;
+  svgMarkup?: string;
+  svgViewBox?: string;
+  svgPreserveColors?: boolean;
 }
 
 export interface BackdropConfig {
