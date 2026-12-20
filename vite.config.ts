@@ -30,6 +30,15 @@ export default defineConfig(() => {
           theme_color: '#09090B',
           background_color: '#09090B',
           display: 'standalone',
+          display_override: ['window-controls-overlay', 'standalone', 'browser'],
+          orientation: 'any',
+          dir: 'ltr',
+          lang: 'en',
+          categories: ['photo', 'video', 'graphics', 'productivity'],
+          prefer_related_applications: false,
+          launch_handler: {
+            client_mode: 'focus-existing',
+          },
           start_url: './',
           scope: './',
           icons: [
@@ -40,7 +49,7 @@ export default defineConfig(() => {
               purpose: 'any',
             },
             {
-              src: './kroma-icon.png',
+              src: './pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
@@ -57,8 +66,9 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
+          navigateFallbackDenylist: [/\/privacy\.html$/, /\/version\.json$/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
-          globIgnores: ['**/ort-*', '**/*.wasm'],
+          globIgnores: ['**/ort-*', '**/*.wasm', '**/privacy.html'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
             {

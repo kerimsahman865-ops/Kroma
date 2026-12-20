@@ -37,6 +37,11 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npx electron-builder --win --x64 --publish never
 
+      - name: Package Microsoft Store AppX
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --win appx --x64 --publish never
+
       - name: Create ZIP package
         shell: pwsh
         run: Compress-Archive -Path release/Kroma-Studio-Setup.exe -DestinationPath release/Kroma-Studio-Setup.zip -Force
@@ -48,6 +53,7 @@ jobs:
           path: |
             release/Kroma-Studio-Setup.exe
             release/Kroma-Studio-Setup.zip
+            release/Kroma-Studio-MicrosoftStore.appx
           if-no-files-found: error
 
       - name: Publish Direct Download Release
@@ -59,3 +65,4 @@ jobs:
           files: |
             release/Kroma-Studio-Setup.exe
             release/Kroma-Studio-Setup.zip
+            release/Kroma-Studio-MicrosoftStore.appx

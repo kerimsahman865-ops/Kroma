@@ -11,6 +11,7 @@
     "start": "tsx server.ts",
     "build": "vite build",
     "dist:exe": "vite build && electron-builder --win",
+    "dist:store": "vite build && electron-builder --win appx --x64 --publish never",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
@@ -56,6 +57,18 @@
     "win": {
       "target": "nsis",
       "icon": "public/kroma.ico"
+    },
+    "appx": {
+      "identityName": "KromaStudio.Kroma",
+      "publisher": "CN=5A44B930-BBF8-4626-BA0A-5733331BB076",
+      "publisherDisplayName": "Kroma Studio",
+      "applicationId": "KromaStudio",
+      "displayName": "Kroma Studio",
+      "backgroundColor": "#141414",
+      "languages": [
+        "en-US"
+      ],
+      "artifactName": "Kroma-Studio-MicrosoftStore.appx"
     },
     "nsis": {
       "oneClick": false,

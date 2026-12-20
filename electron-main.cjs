@@ -384,6 +384,15 @@ async function startStaticServer(distDir) {
 
     // Native update check route (bypasses browser CORS/cache/SW completely)
     if (urlPath === '/__kroma/check-update' && req.method === 'GET') {
+      const isWindowsStore = Boolean(process.windowsStore);
+      if (isWindowsStore) {
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(JSON.stringify({ ok: true, isWindowsStore: true, remote: null }));
+        return;
+      }
       Promise.all(UPDATE_URLS.map((u) => fetchJsonHttps(u)))
         .then((results) => {
           const valid = results.filter(Boolean);
@@ -392,7 +401,7 @@ async function startStaticServer(distDir) {
               'Content-Type': 'application/json; charset=utf-8',
               'Cache-Control': 'no-store',
             });
-            res.end(JSON.stringify({ ok: false, remote: null }));
+            res.end(JSON.stringify({ ok: false, isWindowsStore: false, remote: null }));
             return;
           }
           const latest = valid.reduce((best, curr) =>
@@ -402,14 +411,14 @@ async function startStaticServer(distDir) {
             'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'no-store',
           });
-          res.end(JSON.stringify({ ok: true, remote: latest }));
+          res.end(JSON.stringify({ ok: true, isWindowsStore: false, remote: latest }));
         })
         .catch(() => {
           res.writeHead(200, {
             'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'no-store',
           });
-          res.end(JSON.stringify({ ok: false, remote: null }));
+          res.end(JSON.stringify({ ok: false, isWindowsStore: false, remote: null }));
         });
       return;
     }
@@ -437,6 +446,14 @@ async function startStaticServer(distDir) {
 
     // In-app silent self-update routes (no browser window opened)
     if (urlPath === '/__kroma/install-update' && req.method === 'POST') {
+      if (process.windowsStore) {
+        res.writeHead(403, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(JSON.stringify({ ok: false, error: 'Managed by Microsoft Store' }));
+        return;
+      }
       startSilentInstallAndRelaunch();
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',

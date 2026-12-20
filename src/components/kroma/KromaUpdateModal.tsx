@@ -48,32 +48,53 @@ export const KromaUpdateModal: React.FC = () => {
       }
     };
 
-    const fetchViaElectron = async (): Promise<RemoteVersionInfo | null> => {
-      if (!isElectron) return null;
+    const fetchViaElectron = async (): Promise<{
+      remote: RemoteVersionInfo | null;
+      isWindowsStore: boolean;
+    }> => {
+      if (!isElectron) return { remote: null, isWindowsStore: false };
       try {
         const res = await fetch(`/__kroma/check-update?t=${Date.now()}`, {
           cache: 'no-store',
         });
-        if (!res.ok) return null;
-        const payload = (await res.json()) as { ok?: boolean; remote?: RemoteVersionInfo | null };
-        if (!payload?.ok || !payload.remote || typeof payload.remote.version !== 'string') {
-          return null;
+        if (!res.ok) return { remote: null, isWindowsStore: false };
+        const payload = (await res.json()) as {
+          ok?: boolean;
+          isWindowsStore?: boolean;
+          remote?: RemoteVersionInfo | null;
+        };
+        if (payload?.isWindowsStore) {
+          return { remote: null, isWindowsStore: true };
         }
-        return payload.remote;
+        if (!payload?.ok || !payload.remote || typeof payload.remote.version !== 'string') {
+          return { remote: null, isWindowsStore: false };
+        }
+        return { remote: payload.remote, isWindowsStore: false };
       } catch {
-        return null;
+        return { remote: null, isWindowsStore: false };
       }
     };
 
     const checkForUpdate = async (manual = false) => {
       if (!manual && isPreviewHost && !isElectron) return;
 
-      const [nativeInfo, pagesInfo, rawInfo] = await Promise.all([
-        fetchViaElectron(),
+      const electronCheck = await fetchViaElectron();
+      if (electronCheck.isWindowsStore) {
+        if (manual) {
+          window.dispatchEvent(
+            new CustomEvent('kroma-update-status', {
+              detail: { status: 'latest', version: APP_VERSION },
+            })
+          );
+        }
+        return;
+      }
+
+      const [pagesInfo, rawInfo] = await Promise.all([
         fetchVersionFrom(REMOTE_VERSION_URL),
         fetchVersionFrom(RAW_VERSION_URL),
       ]);
-      const candidates = [nativeInfo, pagesInfo, rawInfo].filter(
+      const candidates = [electronCheck.remote, pagesInfo, rawInfo].filter(
         (info): info is RemoteVersionInfo => info !== null
       );
 
