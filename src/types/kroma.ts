@@ -158,6 +158,10 @@ export interface Transform {
   motionEffect?: MotionEffect;
   fadeIn?: number;             // 0 to 2.0s
   fadeOut?: number;            // 0 to 2.0s
+  cropTop?: number;            // 0 to 0.9 fraction cropped from top edge
+  cropRight?: number;          // 0 to 0.9 fraction cropped from right edge
+  cropBottom?: number;         // 0 to 0.9 fraction cropped from bottom edge
+  cropLeft?: number;           // 0 to 0.9 fraction cropped from left edge
 }
 
 export interface TextLayer {

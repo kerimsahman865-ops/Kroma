@@ -2374,6 +2374,24 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
               </button>
             </div>
 
+            {(tf.cropTop || tf.cropRight || tf.cropBottom || tf.cropLeft) ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateTransform(selectedClip.id, {
+                    cropTop: 0,
+                    cropRight: 0,
+                    cropBottom: 0,
+                    cropLeft: 0,
+                  })
+                }
+                className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-[2px] border border-[#8B3DFF]/60 bg-[#8B3DFF]/15 hover:bg-[#8B3DFF]/25 text-[11px] font-medium text-white cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Crop
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={() =>
@@ -2385,6 +2403,10 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
                   opacity: 1,
                   flipX: false,
                   flipY: false,
+                  cropTop: 0,
+                  cropRight: 0,
+                  cropBottom: 0,
+                  cropLeft: 0,
                 })
               }
               className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-[2px] border border-[#3A3A3A] hover:border-[#555555] bg-[#1C1C1C] hover:bg-[#2E2E2E] text-[11px] font-medium text-[#C6C6C6] hover:text-white cursor-pointer"

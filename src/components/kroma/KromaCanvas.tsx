@@ -4,10 +4,12 @@ import {
   AspectRatio,
   DrawingStroke,
   KromaClip,
+  ShapeConfig,
   Transform,
 } from '../../types/kroma';
 import {
   evaluateKeyframes,
+  getMediaBaseSize,
   renderKromaFrame,
   formatTimecode,
   subscribeMediaReady,
@@ -43,6 +45,7 @@ interface KromaCanvasProps {
   onOpenContextMenu?: (x: number, y: number, clipId: string | null) => void;
   onUpdateClipTransform: (clipId: string, deltaX: number, deltaY: number) => void;
   onUpdateTransform: (clipId: string, transform: Partial<Transform>) => void;
+  onUpdateShapeConfig?: (clipId: string, sc: Partial<ShapeConfig>) => void;
   drawingStrokes: DrawingStroke[];
   onAddDrawingPoint: (x: number, y: number, isNewStroke: boolean) => void;
   activeTool: ActiveTool;
@@ -65,6 +68,7 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   onOpenContextMenu,
   onUpdateClipTransform,
   onUpdateTransform,
+  onUpdateShapeConfig,
   drawingStrokes,
   onAddDrawingPoint,
   activeTool,
@@ -84,10 +88,6 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   const dragClipIdRef = useRef<string | null>(null);
 
   const isPhotoMode = activeApp === 'photo';
-  const accentRing = 'border-[#1473E6]';
-  const accentBoxBorder = 'border-[#1473E6]';
-  const accentBadgeBg = 'bg-[#1473E6] text-white';
-  const accentStemBg = 'bg-[#1473E6]';
 
   const getLogicalResolution = (ratio: AspectRatio) => {
     switch (ratio) {
@@ -155,20 +155,67 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   const getClipBounds = useCallback(
     (clip: KromaClip) => {
       if (clip.kind === 'shape' && clip.shapeConfig) {
-        return { w: clip.shapeConfig.width, h: clip.shapeConfig.height };
-      }
-      if (clip.kind === 'text' && clip.textConfig) {
-        const lines = (clip.textConfig.text || 'TEXT').split('\n');
-        const maxLen = Math.max(4, ...lines.map((l) => l.length));
         return {
-          w: Math.min(logicalWidth * 0.9, Math.max(260, clip.textConfig.fontSize * maxLen * 0.62)),
-          h: Math.max(
-            90,
-            clip.textConfig.fontSize * (clip.textConfig.lineHeight || 1.2) * lines.length + 36
-          ),
+          w: clip.shapeConfig.width,
+          h: clip.shapeConfig.height,
+          baseW: clip.shapeConfig.width,
+          baseH: clip.shapeConfig.height,
+          offsetX: 0,
+          offsetY: 0,
         };
       }
-      return { w: logicalWidth, h: logicalHeight };
+      if (clip.kind === 'text' && clip.textConfig) {
+        const cfg = clip.textConfig;
+        const rawText =
+          cfg.textTransform === 'uppercase'
+            ? (cfg.text || 'TEXT').toUpperCase()
+            : cfg.textTransform === 'lowercase'
+            ? (cfg.text || 'TEXT').toLowerCase()
+            : cfg.text || 'TEXT';
+        const lines = rawText.split('\n');
+        const lineSpacing = cfg.fontSize * (cfg.lineHeight || 1.2);
+
+        let maxW = 0;
+        const ctx = canvasRef.current?.getContext('2d');
+        if (ctx) {
+          ctx.save();
+          ctx.font = `${cfg.fontStyle || 'normal'} ${cfg.fontWeight} ${cfg.fontSize}px "${cfg.fontFamily}", sans-serif`;
+          if ('letterSpacing' in ctx) {
+            (ctx as unknown as { letterSpacing: string }).letterSpacing = `${cfg.letterSpacing || 0}px`;
+          }
+          for (const line of lines) {
+            const lw = ctx.measureText(line).width;
+            if (lw > maxW) maxW = lw;
+          }
+          ctx.restore();
+        } else {
+          const maxLen = Math.max(3, ...lines.map((l) => l.length));
+          maxW = cfg.fontSize * maxLen * 0.58;
+        }
+
+        const padX = cfg.backgroundOpacity && cfg.backgroundOpacity > 0 ? (cfg.backgroundPadding ?? 12) * 2.4 : 24;
+        const padY = cfg.backgroundOpacity && cfg.backgroundOpacity > 0 ? (cfg.backgroundPadding ?? 12) * 1.4 : 18;
+        const w = Math.max(80, maxW + padX);
+        const h = Math.max(54, lines.length * lineSpacing + padY);
+        return { w, h, baseW: w, baseH: h, offsetX: 0, offsetY: 0 };
+      }
+
+      const { w: drawW, h: drawH } = getMediaBaseSize(clip, logicalWidth, logicalHeight);
+      const cT = Math.max(0, Math.min(0.9, clip.transform.cropTop || 0));
+      const cR = Math.max(0, Math.min(0.9, clip.transform.cropRight || 0));
+      const cB = Math.max(0, Math.min(0.9, clip.transform.cropBottom || 0));
+      const cL = Math.max(0, Math.min(0.9, clip.transform.cropLeft || 0));
+      const flipSignX = clip.transform.flipX ? -1 : 1;
+      const flipSignY = clip.transform.flipY ? -1 : 1;
+
+      return {
+        w: Math.max(20, drawW * (1 - cL - cR)),
+        h: Math.max(20, drawH * (1 - cT - cB)),
+        baseW: drawW,
+        baseH: drawH,
+        offsetX: ((cL - cR) / 2) * drawW * flipSignX,
+        offsetY: ((cT - cB) / 2) * drawH * flipSignY,
+      };
     },
     [logicalWidth, logicalHeight]
   );
@@ -214,9 +261,9 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
         const lx = (dx * cos - dy * sin) / effScale;
         const ly = (dx * sin + dy * cos) / effScale;
 
-        const { w, h } = getClipBounds(c);
+        const { w, h, offsetX, offsetY } = getClipBounds(c);
         const pad = c.kind === 'shape' || c.kind === 'text' ? 12 : 0;
-        if (Math.abs(lx) <= w / 2 + pad && Math.abs(ly) <= h / 2 + pad) {
+        if (Math.abs(lx - offsetX) <= w / 2 + pad && Math.abs(ly - offsetY) <= h / 2 + pad) {
           return c;
         }
       }
@@ -341,11 +388,14 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     topPct: number;
     widthPct: number;
     heightPct: number;
+    scaledW: number;
+    scaledH: number;
     rotation: number;
     scale: number;
     centerNormX: number;
     centerNormY: number;
     isNearFullFrame: boolean;
+    isNearBottom: boolean;
   } | null = null;
 
   if (selectedClip && isClipActiveAtPlayhead && !isPlaying && activeTool !== 'brush') {
@@ -365,45 +415,33 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     const effScale = kfValues ? kfValues.scale : selectedClip.transform.scale;
     const effRotation = kfValues ? kfValues.rotation : selectedClip.transform.rotation;
 
-    let baseW = logicalWidth;
-    let baseH = logicalHeight;
+    const { w: visW, h: visH, offsetX, offsetY } = getClipBounds(selectedClip);
 
-    if (selectedClip.kind === 'shape' && selectedClip.shapeConfig) {
-      baseW = selectedClip.shapeConfig.width;
-      baseH = selectedClip.shapeConfig.height;
-    } else if (selectedClip.kind === 'text' && selectedClip.textConfig) {
-      const lines = (selectedClip.textConfig.text || 'TEXT').split('\n');
-      const maxLen = Math.max(4, ...lines.map((l) => l.length));
-      baseW = Math.min(
-        logicalWidth * 0.9,
-        Math.max(260, selectedClip.textConfig.fontSize * maxLen * 0.62)
-      );
-      baseH = Math.max(
-        90,
-        selectedClip.textConfig.fontSize *
-          (selectedClip.textConfig.lineHeight || 1.2) *
-          lines.length +
-          36
-      );
-    }
+    const rotRad = (effRotation * Math.PI) / 180;
+    const rotOffX = (offsetX * Math.cos(rotRad) - offsetY * Math.sin(rotRad)) * effScale;
+    const rotOffY = (offsetX * Math.sin(rotRad) + offsetY * Math.cos(rotRad)) * effScale;
 
-    const scaledW = baseW * effScale;
-    const scaledH = baseH * effScale;
-    const centerX = logicalWidth / 2 + effX;
-    const centerY = logicalHeight / 2 + effY;
+    const scaledW = visW * effScale;
+    const scaledH = visH * effScale;
+    const centerX = logicalWidth / 2 + effX + rotOffX;
+    const centerY = logicalHeight / 2 + effY + rotOffY;
     const widthPct = (scaledW / logicalWidth) * 100;
     const heightPct = (scaledH / logicalHeight) * 100;
+    const topPct = ((centerY - scaledH / 2) / logicalHeight) * 100;
 
     overlayBox = {
       leftPct: ((centerX - scaledW / 2) / logicalWidth) * 100,
-      topPct: ((centerY - scaledH / 2) / logicalHeight) * 100,
+      topPct,
       widthPct,
       heightPct,
+      scaledW: Math.round(scaledW),
+      scaledH: Math.round(scaledH),
       rotation: effRotation,
       scale: effScale,
       centerNormX: centerX / logicalWidth,
       centerNormY: centerY / logicalHeight,
       isNearFullFrame: widthPct >= 94 && heightPct >= 94,
+      isNearBottom: topPct + heightPct >= 90,
     };
   }
 
@@ -446,6 +484,166 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     window.addEventListener('mouseup', onWinMouseUp);
   };
 
+  const startSideResize = (e: React.MouseEvent, edge: 'left' | 'right' | 'top' | 'bottom') => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!selectedClip || !overlayBox || !stageRef.current) return;
+
+    const targetClipId = selectedClip.id;
+    const rect = stageRef.current.getBoundingClientRect();
+    const pxToLogicalX = logicalWidth / Math.max(1, rect.width);
+    const pxToLogicalY = logicalHeight / Math.max(1, rect.height);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const rotRad = ((selectedClip.transform.rotation || 0) * Math.PI) / 180;
+    const cos = Math.cos(-rotRad);
+    const sin = Math.sin(-rotRad);
+    const scale = Math.max(0.05, selectedClip.transform.scale || 1);
+
+    setIsResizing(true);
+
+    if (selectedClip.kind === 'shape' && selectedClip.shapeConfig && onUpdateShapeConfig) {
+      const startW = selectedClip.shapeConfig.width;
+      const startH = selectedClip.shapeConfig.height;
+
+      const onWinMouseMove = (moveEvt: MouseEvent) => {
+        const dx = (moveEvt.clientX - startX) * pxToLogicalX;
+        const dy = (moveEvt.clientY - startY) * pxToLogicalY;
+        const localDx = (dx * cos - dy * sin) / scale;
+        const localDy = (dx * sin + dy * cos) / scale;
+
+        if (edge === 'right') {
+          onUpdateShapeConfig(targetClipId, {
+            width: Math.max(40, Math.min(2400, Math.round(startW + localDx * 2))),
+          });
+        } else if (edge === 'left') {
+          onUpdateShapeConfig(targetClipId, {
+            width: Math.max(40, Math.min(2400, Math.round(startW - localDx * 2))),
+          });
+        } else if (edge === 'bottom') {
+          onUpdateShapeConfig(targetClipId, {
+            height: Math.max(20, Math.min(2400, Math.round(startH + localDy * 2))),
+          });
+        } else if (edge === 'top') {
+          onUpdateShapeConfig(targetClipId, {
+            height: Math.max(20, Math.min(2400, Math.round(startH - localDy * 2))),
+          });
+        }
+      };
+
+      const onWinMouseUp = () => {
+        setIsResizing(false);
+        window.removeEventListener('mousemove', onWinMouseMove);
+        window.removeEventListener('mouseup', onWinMouseUp);
+      };
+
+      window.addEventListener('mousemove', onWinMouseMove);
+      window.addEventListener('mouseup', onWinMouseUp);
+      return;
+    }
+
+    // For images & videos: Canva-style non-destructive edge cropping (keeps image pixels locked!)
+    if (selectedClip.kind === 'image' || selectedClip.kind === 'video') {
+      const { baseW, baseH } = getClipBounds(selectedClip);
+      const startTop = selectedClip.transform.cropTop || 0;
+      const startRight = selectedClip.transform.cropRight || 0;
+      const startBottom = selectedClip.transform.cropBottom || 0;
+      const startLeft = selectedClip.transform.cropLeft || 0;
+      const flipSignX = selectedClip.transform.flipX ? -1 : 1;
+      const flipSignY = selectedClip.transform.flipY ? -1 : 1;
+      const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+      const onWinMouseMove = (moveEvt: MouseEvent) => {
+        const dx = (moveEvt.clientX - startX) * pxToLogicalX;
+        const dy = (moveEvt.clientY - startY) * pxToLogicalY;
+        const localDx = ((dx * cos - dy * sin) / scale) * flipSignX;
+        const localDy = ((dx * sin + dy * cos) / scale) * flipSignY;
+
+        if (edge === 'bottom') {
+          const nextB = clamp(startBottom - localDy / Math.max(1, baseH), 0, 0.9 - startTop);
+          onUpdateTransform(targetClipId, { cropBottom: Number(nextB.toFixed(4)) });
+        } else if (edge === 'top') {
+          const nextT = clamp(startTop + localDy / Math.max(1, baseH), 0, 0.9 - startBottom);
+          onUpdateTransform(targetClipId, { cropTop: Number(nextT.toFixed(4)) });
+        } else if (edge === 'right') {
+          const nextR = clamp(startRight - localDx / Math.max(1, baseW), 0, 0.9 - startLeft);
+          onUpdateTransform(targetClipId, { cropRight: Number(nextR.toFixed(4)) });
+        } else if (edge === 'left') {
+          const nextL = clamp(startLeft + localDx / Math.max(1, baseW), 0, 0.9 - startRight);
+          onUpdateTransform(targetClipId, { cropLeft: Number(nextL.toFixed(4)) });
+        }
+      };
+
+      const onWinMouseUp = () => {
+        setIsResizing(false);
+        window.removeEventListener('mousemove', onWinMouseMove);
+        window.removeEventListener('mouseup', onWinMouseUp);
+      };
+
+      window.addEventListener('mousemove', onWinMouseMove);
+      window.addEventListener('mouseup', onWinMouseUp);
+      return;
+    }
+
+    // For text layers: smoothly scale proportionally
+    const centerClientX = rect.left + overlayBox.centerNormX * rect.width;
+    const centerClientY = rect.top + overlayBox.centerNormY * rect.height;
+    const startDist = Math.max(12, Math.hypot(e.clientX - centerClientX, e.clientY - centerClientY));
+    const startScale = selectedClip.transform.scale || 1;
+
+    const onWinMouseMove = (moveEvt: MouseEvent) => {
+      const distNow = Math.max(8, Math.hypot(moveEvt.clientX - centerClientX, moveEvt.clientY - centerClientY));
+      const nextScale = Math.max(0.1, Math.min(4.0, Number((startScale * (distNow / startDist)).toFixed(2))));
+      onUpdateTransform(targetClipId, { scale: nextScale });
+    };
+
+    const onWinMouseUp = () => {
+      setIsResizing(false);
+      window.removeEventListener('mousemove', onWinMouseMove);
+      window.removeEventListener('mouseup', onWinMouseUp);
+    };
+
+    window.addEventListener('mousemove', onWinMouseMove);
+    window.addEventListener('mouseup', onWinMouseUp);
+  };
+
+  const startMoveFromHandle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!selectedClip || !stageRef.current) return;
+
+    const targetClipId = selectedClip.id;
+    let prevX = e.clientX;
+    let prevY = e.clientY;
+    let curX = selectedClip.transform.x;
+    let curY = selectedClip.transform.y;
+    setIsDragging(true);
+
+    const onWinMouseMove = (moveEvt: MouseEvent) => {
+      const rect = stageRef.current?.getBoundingClientRect();
+      const dx = (moveEvt.clientX - prevX) * (logicalWidth / Math.max(1, rect?.width || 1));
+      const dy = (moveEvt.clientY - prevY) * (logicalHeight / Math.max(1, rect?.height || 1));
+      prevX = moveEvt.clientX;
+      prevY = moveEvt.clientY;
+      curX += dx;
+      curY += dy;
+      setSnapGuideX(Math.abs(curX) < 16);
+      setSnapGuideY(Math.abs(curY) < 16);
+      onUpdateClipTransform(targetClipId, dx, dy);
+    };
+
+    const onWinMouseUp = () => {
+      setIsDragging(false);
+      setSnapGuideX(false);
+      setSnapGuideY(false);
+      window.removeEventListener('mousemove', onWinMouseMove);
+      window.removeEventListener('mouseup', onWinMouseUp);
+    };
+
+    window.addEventListener('mousemove', onWinMouseMove);
+    window.addEventListener('mouseup', onWinMouseUp);
+  };
+
   const startRotate = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
@@ -464,13 +662,19 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
       const curAngle = Math.atan2(moveEvt.clientY - centerClientY, moveEvt.clientX - centerClientX);
       const deltaDeg = ((curAngle - startAngle) * 180) / Math.PI;
       let nextRot = Math.round(startRotation + deltaDeg);
-      // Gentle snap to 90° cardinal angles
-      for (const snap of [-180, -90, 0, 90, 180]) {
-        if (Math.abs(nextRot - snap) <= 3) {
-          nextRot = snap;
-          break;
+      if (moveEvt.shiftKey) {
+        nextRot = Math.round(nextRot / 15) * 15;
+      } else {
+        for (const snap of [-180, -90, 0, 90, 180]) {
+          if (Math.abs(nextRot - snap) <= 3) {
+            nextRot = snap;
+            break;
+          }
         }
       }
+      // Normalize angle into [-180, 180]
+      while (nextRot > 180) nextRot -= 360;
+      while (nextRot < -180) nextRot += 360;
       onUpdateTransform(targetClipId, { rotation: nextRot });
     };
 
@@ -551,18 +755,18 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
             </div>
           )}
 
-          {/* Center Snap Guides (shown while dragging near canvas center) */}
+          {/* Canva-style Magenta Center Snap Guides */}
           {snapGuideX && (
-            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-px bg-[#1473E6] pointer-events-none z-20" />
+            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1.5px] bg-[#E83E8C] pointer-events-none z-20" />
           )}
           {snapGuideY && (
-            <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-px bg-[#1473E6] pointer-events-none z-20" />
+            <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[1.5px] bg-[#E83E8C] pointer-events-none z-20" />
           )}
 
-          {/* Interactive Transform Box with Corner Resize Handles + Rotation Handle */}
+          {/* Canva-Style Selection Box: Purple Border, White Circular Corner Handles, Pill Edge Handles, Bottom Rotate & Move Circles */}
           {overlayBox && (
             <div
-              className={`absolute pointer-events-none border-[1.5px] z-30 ${accentBoxBorder}`}
+              className="absolute pointer-events-none z-30 border-[1.5px] border-[#8B3DFF]"
               style={{
                 left: `${overlayBox.leftPct}%`,
                 top: `${overlayBox.topPct}%`,
@@ -572,65 +776,116 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
                 transformOrigin: 'center center',
               }}
             >
-              {/* Live Size / Angle Feedback Badge */}
-              {(isResizing || isRotating) && (
-                <div
-                  className={`absolute -top-9 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold whitespace-nowrap ${accentBadgeBg}`}
-                >
-                  {isRotating ? `${overlayBox.rotation}°` : `${Math.round(overlayBox.scale * 100)}%`}
+              {/* Live Size / Scale / Angle Tooltip */}
+              {(isResizing || isRotating || isDragging) && (
+                <div className="absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-[4px] bg-[#18181B]/95 border border-white/15 shadow-lg font-mono text-[10.5px] font-semibold text-white whitespace-nowrap">
+                  {isRotating
+                    ? `${overlayBox.rotation}°`
+                    : isResizing
+                    ? `${overlayBox.scaledW} × ${overlayBox.scaledH}`
+                    : `${Math.round(selectedClip?.transform.x ?? 0)}, ${Math.round(selectedClip?.transform.y ?? 0)}`}
                 </div>
               )}
 
-              {/* Top Rotation Handle */}
+              {/* 4 Corner White Circular Handles (Canva proportional scale) */}
+              <button
+                type="button"
+                onMouseDown={startCornerResize}
+                className={`pointer-events-auto absolute w-[13px] h-[13px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nwse-resize transition-transform hover:scale-110 ${
+                  overlayBox.isNearFullFrame ? '-top-[5px] -left-[5px]' : '-top-[6.5px] -left-[6.5px]'
+                }`}
+                title="Drag corner to resize"
+              />
+              <button
+                type="button"
+                onMouseDown={startCornerResize}
+                className={`pointer-events-auto absolute w-[13px] h-[13px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nesw-resize transition-transform hover:scale-110 ${
+                  overlayBox.isNearFullFrame ? '-top-[5px] -right-[5px]' : '-top-[6.5px] -right-[6.5px]'
+                }`}
+                title="Drag corner to resize"
+              />
+              <button
+                type="button"
+                onMouseDown={startCornerResize}
+                className={`pointer-events-auto absolute w-[13px] h-[13px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nesw-resize transition-transform hover:scale-110 ${
+                  overlayBox.isNearFullFrame ? '-bottom-[5px] -left-[5px]' : '-bottom-[6.5px] -left-[6.5px]'
+                }`}
+                title="Drag corner to resize"
+              />
+              <button
+                type="button"
+                onMouseDown={startCornerResize}
+                className={`pointer-events-auto absolute w-[13px] h-[13px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nwse-resize transition-transform hover:scale-110 ${
+                  overlayBox.isNearFullFrame ? '-bottom-[5px] -right-[5px]' : '-bottom-[6.5px] -right-[6.5px]'
+                }`}
+                title="Drag corner to resize"
+              />
+
+              {/* 4 Side White Pill Handles (Canva crop pills for images/videos, resize pills for shapes) */}
+              <>
+                <button
+                  type="button"
+                  onMouseDown={(e) => startSideResize(e, 'top')}
+                  className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 w-[22px] h-[7px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ns-resize transition-colors ${
+                    overlayBox.isNearFullFrame ? 'top-[2px]' : '-top-[4px]'
+                  }`}
+                  title={selectedClip?.kind === 'image' || selectedClip?.kind === 'video' ? 'Drag to crop top edge' : 'Resize height'}
+                />
+                <button
+                  type="button"
+                  onMouseDown={(e) => startSideResize(e, 'bottom')}
+                  className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 w-[22px] h-[7px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ns-resize transition-colors ${
+                    overlayBox.isNearFullFrame ? 'bottom-[2px]' : '-bottom-[4px]'
+                  }`}
+                  title={selectedClip?.kind === 'image' || selectedClip?.kind === 'video' ? 'Drag to crop bottom edge' : 'Resize height'}
+                />
+                <button
+                  type="button"
+                  onMouseDown={(e) => startSideResize(e, 'left')}
+                  className={`pointer-events-auto absolute top-1/2 -translate-y-1/2 w-[7px] h-[22px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ew-resize transition-colors ${
+                    overlayBox.isNearFullFrame ? 'left-[2px]' : '-left-[4px]'
+                  }`}
+                  title={selectedClip?.kind === 'image' || selectedClip?.kind === 'video' ? 'Drag to crop left edge' : 'Resize width'}
+                />
+                <button
+                  type="button"
+                  onMouseDown={(e) => startSideResize(e, 'right')}
+                  className={`pointer-events-auto absolute top-1/2 -translate-y-1/2 w-[7px] h-[22px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ew-resize transition-colors ${
+                    overlayBox.isNearFullFrame ? 'right-[2px]' : '-right-[4px]'
+                  }`}
+                  title={selectedClip?.kind === 'image' || selectedClip?.kind === 'video' ? 'Drag to crop right edge' : 'Resize width'}
+                />
+              </>
+
+              {/* Bottom Floating Rotate & Move Circle Buttons (signature Canva layout) */}
               <div
-                className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center ${
-                  overlayBox.isNearFullFrame ? 'top-2' : '-top-7'
+                className={`absolute left-1/2 -translate-x-1/2 flex items-center gap-2 ${
+                  overlayBox.isNearFullFrame || overlayBox.isNearBottom
+                    ? 'bottom-3'
+                    : '-bottom-[38px]'
                 }`}
               >
                 <button
                   type="button"
                   onMouseDown={startRotate}
-                  className={`pointer-events-auto w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} flex items-center justify-center text-[#141414] cursor-grab active:cursor-grabbing hover:scale-125 transition-transform`}
-                  title="Drag to rotate"
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    if (selectedClip) onUpdateTransform(selectedClip.id, { rotation: 0 });
+                  }}
+                  className="pointer-events-auto w-[26px] h-[26px] rounded-full bg-white border border-[#D1D5DB] shadow-[0_2px_6px_rgba(0,0,0,0.35)] flex items-center justify-center text-[#1F2937] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] hover:text-white cursor-grab active:cursor-grabbing transition-colors"
+                  title="Drag to rotate (Shift: 15° snap · Double-click: reset)"
                 >
-                  <RotateCw className="w-2.5 h-2.5" />
+                  <RotateCw className="w-3.5 h-3.5" />
                 </button>
-                {!overlayBox.isNearFullFrame && <div className={`w-px h-2.5 ${accentStemBg}`} />}
+                <button
+                  type="button"
+                  onMouseDown={startMoveFromHandle}
+                  className="pointer-events-auto w-[26px] h-[26px] rounded-full bg-white border border-[#D1D5DB] shadow-[0_2px_6px_rgba(0,0,0,0.35)] flex items-center justify-center text-[#1F2937] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] hover:text-white cursor-move transition-colors"
+                  title="Drag to move"
+                >
+                  <Move className="w-3.5 h-3.5" />
+                </button>
               </div>
-
-              {/* 4 Corner Resize Handles */}
-              <button
-                type="button"
-                onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} cursor-nwse-resize hover:scale-125 transition-transform ${
-                  overlayBox.isNearFullFrame ? '-top-1.5 -left-1.5' : '-top-2 -left-2'
-                }`}
-                title="Drag corner to resize"
-              />
-              <button
-                type="button"
-                onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} cursor-nesw-resize hover:scale-125 transition-transform ${
-                  overlayBox.isNearFullFrame ? '-top-1.5 -right-1.5' : '-top-2 -right-2'
-                }`}
-                title="Drag corner to resize"
-              />
-              <button
-                type="button"
-                onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} cursor-nesw-resize hover:scale-125 transition-transform ${
-                  overlayBox.isNearFullFrame ? '-bottom-1.5 -left-1.5' : '-bottom-2 -left-2'
-                }`}
-                title="Drag corner to resize"
-              />
-              <button
-                type="button"
-                onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-4 h-4 rounded-full bg-[#EBEBEB] border-2 ${accentRing} cursor-nwse-resize hover:scale-125 transition-transform ${
-                  overlayBox.isNearFullFrame ? '-bottom-1.5 -right-1.5' : '-bottom-2 -right-2'
-                }`}
-                title="Drag corner to resize"
-              />
             </div>
           )}
 

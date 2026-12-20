@@ -43,6 +43,38 @@ export function getCachedImage(url: string): HTMLImageElement | null {
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
 
+export function getMediaBaseSize(
+  clip: KromaClip,
+  canvasWidth: number,
+  canvasHeight: number
+): { w: number; h: number } {
+  const useVideo = clip.kind === 'video' && !isLikelyImageUrl(clip.mediaUrl);
+  let sourceW = 0;
+  let sourceH = 0;
+  if (useVideo) {
+    const vid = videoElementCache.get(clip.mediaUrl);
+    if (vid && vid.videoWidth > 0 && vid.videoHeight > 0) {
+      sourceW = vid.videoWidth;
+      sourceH = vid.videoHeight;
+    }
+  } else {
+    const img = imageElementCache.get(clip.mediaUrl);
+    if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      sourceW = img.naturalWidth;
+      sourceH = img.naturalHeight;
+    }
+  }
+  if (sourceW <= 0 || sourceH <= 0) {
+    return { w: canvasWidth, h: canvasHeight };
+  }
+  const imgAspect = sourceW / sourceH;
+  const targetAspect = canvasWidth / canvasHeight;
+  if (imgAspect > targetAspect) {
+    return { w: canvasHeight * imgAspect, h: canvasHeight };
+  }
+  return { w: canvasWidth, h: canvasWidth / imgAspect };
+}
+
 export function getCachedVideo(
   url: string,
   targetTime: number,
@@ -603,9 +635,23 @@ export function renderKromaFrame(
           drawH = width / imgAspect;
         }
 
+        const cT = Math.max(0, Math.min(0.9, clip.transform.cropTop || 0));
+        const cR = Math.max(0, Math.min(0.9, clip.transform.cropRight || 0));
+        const cB = Math.max(0, Math.min(0.9, clip.transform.cropBottom || 0));
+        const cL = Math.max(0, Math.min(0.9, clip.transform.cropLeft || 0));
+        const cropX = -drawW / 2 + drawW * cL;
+        const cropY = -drawH / 2 + drawH * cT;
+        const cropW = Math.max(4, drawW * (1 - cL - cR));
+        const cropH = Math.max(4, drawH * (1 - cT - cB));
+        const hasCrop = cT > 0 || cR > 0 || cB > 0 || cL > 0;
+
         const radius = clip.transform.cornerRadius || 0;
         if (radius > 0) {
-          drawRoundedRectPath(ctx, -drawW / 2, -drawH / 2, drawW, drawH, radius);
+          drawRoundedRectPath(ctx, cropX, cropY, cropW, cropH, radius);
+          ctx.clip();
+        } else if (hasCrop) {
+          ctx.beginPath();
+          ctx.rect(cropX, cropY, cropW, cropH);
           ctx.clip();
         }
 
@@ -860,26 +906,7 @@ export function renderKromaFrame(
       ctx.restore();
     }
 
-    if (selectedClipId === clip.id && clip.trackId !== 'v1') {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 4]);
-      const boundW =
-        clip.kind === 'text'
-          ? (clip.textConfig?.fontSize || 32) * 6.5
-          : clip.kind === 'shape'
-          ? (clip.shapeConfig?.width || 300) + 12
-          : width * 0.45;
-      const boundH =
-        clip.kind === 'text'
-          ? (clip.textConfig?.fontSize || 32) * 2.2
-          : clip.kind === 'shape'
-          ? (clip.shapeConfig?.height || 200) + 12
-          : height * 0.45;
-      ctx.strokeRect(-boundW / 2, -boundH / 2, boundW, boundH);
-      ctx.setLineDash([]);
-    }
-
+    void selectedClipId;
     ctx.restore();
   }
 

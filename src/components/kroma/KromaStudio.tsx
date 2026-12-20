@@ -445,6 +445,16 @@ export const KromaStudio: React.FC = () => {
     });
   };
 
+  const handleUpdateShapeConfigLive = (clipId: string, sc: Partial<ShapeConfig>) => {
+    setClips((prev) =>
+      prev.map((c) =>
+        c.id === clipId && c.shapeConfig
+          ? { ...c, shapeConfig: { ...c.shapeConfig, ...sc } }
+          : c
+      )
+    );
+  };
+
   const handleUpdateBackdropConfig = (clipId: string, bc: Partial<BackdropConfig>) => {
     setClips((prev) => {
       const next = prev.map((c) => {
@@ -997,6 +1007,10 @@ export const KromaStudio: React.FC = () => {
       opacity: 1,
       flipX: false,
       flipY: false,
+      cropTop: 0,
+      cropRight: 0,
+      cropBottom: 0,
+      cropLeft: 0,
     });
   };
 
@@ -1829,6 +1843,7 @@ export const KromaStudio: React.FC = () => {
               onOpenContextMenu={(x, y, clipId) => setContextMenu({ x, y, clipId })}
               onUpdateClipTransform={handleUpdateClipTransformDelta}
               onUpdateTransform={handleUpdateTransform}
+              onUpdateShapeConfig={handleUpdateShapeConfigLive}
               drawingStrokes={drawingStrokes}
               onAddDrawingPoint={handleAddDrawingPoint}
               activeTool={activeTool}
