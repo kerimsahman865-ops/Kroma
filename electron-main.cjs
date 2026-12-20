@@ -1,7 +1,17 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
+
+const UPDATE_URLS = [
+  'https://kerimsahman865-ops.github.io/Kroma/version.json',
+  'https://raw.githubusercontent.com/kerimsahman865-ops/Kroma/main/public/version.json',
+];
+const ALLOWED_EXTERNAL_PREFIXES = [
+  'https://github.com/kerimsahman865-ops/Kroma/',
+  'https://kerimsahman865-ops.github.io/Kroma/',
+];
 
 const FIXED_PORT = 47123;
 const MAX_PROJECTS_BYTES = 25 * 1024 * 1024;
@@ -59,6 +69,65 @@ function writeProjectsToDisk(rawBody) {
   const tmpPath = `${filePath}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(parsed), 'utf-8');
   fs.renameSync(tmpPath, filePath);
+}
+
+function fetchJsonHttps(url) {
+  return new Promise((resolve) => {
+    const sep = url.includes('?') ? '&' : '?';
+    const req = https.get(
+      `${url}${sep}t=${Date.now()}`,
+      {
+        headers: {
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache',
+          'User-Agent': 'Kroma-Studio-Desktop',
+        },
+        timeout: 6000,
+      },
+      (resp) => {
+        if (resp.statusCode !== 200) {
+          resp.resume();
+          resolve(null);
+          return;
+        }
+        let body = '';
+        resp.setEncoding('utf8');
+        resp.on('data', (chunk) => {
+          body += chunk;
+          if (body.length > 64 * 1024) {
+            req.destroy();
+            resolve(null);
+          }
+        });
+        resp.on('end', () => {
+          try {
+            const parsed = JSON.parse(body);
+            resolve(parsed && typeof parsed.version === 'string' ? parsed : null);
+          } catch {
+            resolve(null);
+          }
+        });
+      }
+    );
+    req.on('error', () => resolve(null));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(null);
+    });
+  });
+}
+
+function compareSemverMain(a, b) {
+  const pa = String(a).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const na = pa[i] || 0;
+    const nb = pb[i] || 0;
+    if (na > nb) return 1;
+    if (na < nb) return -1;
+  }
+  return 0;
 }
 
 function listenOnPort(srv, port) {
@@ -129,6 +198,59 @@ async function startStaticServer(distDir) {
 
       res.writeHead(405);
       res.end('Method Not Allowed');
+      return;
+    }
+
+    // Native update check route (bypasses browser CORS/cache/SW completely)
+    if (urlPath === '/__kroma/check-update' && req.method === 'GET') {
+      Promise.all(UPDATE_URLS.map((u) => fetchJsonHttps(u)))
+        .then((results) => {
+          const valid = results.filter(Boolean);
+          if (valid.length === 0) {
+            res.writeHead(200, {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+            });
+            res.end(JSON.stringify({ ok: false, remote: null }));
+            return;
+          }
+          const latest = valid.reduce((best, curr) =>
+            compareSemverMain(curr.version, best.version) > 0 ? curr : best
+          );
+          res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+          });
+          res.end(JSON.stringify({ ok: true, remote: latest }));
+        })
+        .catch(() => {
+          res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+          });
+          res.end(JSON.stringify({ ok: false, remote: null }));
+        });
+      return;
+    }
+
+    // Safely open allowlisted Kroma download/site links in the system browser
+    if (urlPath === '/__kroma/open-download' && req.method === 'GET') {
+      try {
+        const parsedUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        const target = parsedUrl.searchParams.get('url') || '';
+        const allowed = ALLOWED_EXTERNAL_PREFIXES.some((p) => target.startsWith(p));
+        if (!allowed) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'URL not allowed' }));
+          return;
+        }
+        shell.openExternal(target);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false }));
+      }
       return;
     }
 

@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 export const REMOTE_VERSION_URL =
   'https://kerimsahman865-ops.github.io/Kroma/version.json';
 export const DEFAULT_WINDOWS_DOWNLOAD_URL =

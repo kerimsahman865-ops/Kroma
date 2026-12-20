@@ -20,13 +20,11 @@ export const KromaUpdateModal: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Never block local dev / AI Studio preview iframes
     const host = window.location.hostname;
     const isPreviewHost =
       host.includes('ais-dev-') ||
       host.includes('ais-pre-') ||
       host === 'localhost';
-    if (isPreviewHost && !isElectron) return;
 
     const RAW_VERSION_URL =
       'https://raw.githubusercontent.com/kerimsahman865-ops/Kroma/main/public/version.json';
@@ -47,40 +45,88 @@ export const KromaUpdateModal: React.FC = () => {
       }
     };
 
-    const checkForUpdate = async () => {
-      const [pagesInfo, rawInfo] = await Promise.all([
+    const fetchViaElectron = async (): Promise<RemoteVersionInfo | null> => {
+      if (!isElectron) return null;
+      try {
+        const res = await fetch(`/__kroma/check-update?t=${Date.now()}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const payload = (await res.json()) as { ok?: boolean; remote?: RemoteVersionInfo | null };
+        if (!payload?.ok || !payload.remote || typeof payload.remote.version !== 'string') {
+          return null;
+        }
+        return payload.remote;
+      } catch {
+        return null;
+      }
+    };
+
+    const checkForUpdate = async (manual = false) => {
+      if (!manual && isPreviewHost && !isElectron) return;
+
+      const [nativeInfo, pagesInfo, rawInfo] = await Promise.all([
+        fetchViaElectron(),
         fetchVersionFrom(REMOTE_VERSION_URL),
         fetchVersionFrom(RAW_VERSION_URL),
       ]);
-      const candidates = [pagesInfo, rawInfo].filter(
+      const candidates = [nativeInfo, pagesInfo, rawInfo].filter(
         (info): info is RemoteVersionInfo => info !== null
       );
-      if (candidates.length === 0) return;
+
+      if (candidates.length === 0) {
+        if (manual) {
+          window.dispatchEvent(
+            new CustomEvent('kroma-update-status', {
+              detail: { status: 'offline' },
+            })
+          );
+        }
+        return;
+      }
 
       const latest = candidates.reduce((best, curr) =>
         compareSemver(curr.version, best.version) > 0 ? curr : best
       );
 
-      if (!cancelled && compareSemver(latest.version, APP_VERSION) > 0) {
-        setUpdateInfo(latest);
+      if (compareSemver(latest.version, APP_VERSION) > 0) {
+        if (!cancelled) setUpdateInfo(latest);
+        if (manual) {
+          window.dispatchEvent(
+            new CustomEvent('kroma-update-status', {
+              detail: { status: 'available', version: latest.version },
+            })
+          );
+        }
+      } else if (manual) {
+        window.dispatchEvent(
+          new CustomEvent('kroma-update-status', {
+            detail: { status: 'latest', version: APP_VERSION },
+          })
+        );
       }
     };
 
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
-        checkForUpdate();
+        checkForUpdate(false);
       }
     };
 
-    checkForUpdate();
+    const onManualCheck = () => {
+      checkForUpdate(true);
+    };
+
+    checkForUpdate(false);
     window.addEventListener('focus', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
-    // Re-check every minute while open
-    const interval = window.setInterval(checkForUpdate, 1000 * 60);
+    window.addEventListener('kroma-check-update', onManualCheck);
+    const interval = window.setInterval(() => checkForUpdate(false), 1000 * 60);
     return () => {
       cancelled = true;
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
+      window.removeEventListener('kroma-check-update', onManualCheck);
       window.clearInterval(interval);
     };
   }, [isElectron]);
@@ -91,7 +137,17 @@ export const KromaUpdateModal: React.FC = () => {
     setIsUpdating(true);
     if (isElectron) {
       const targetUrl = updateInfo.downloadUrl || DEFAULT_WINDOWS_DOWNLOAD_URL;
-      window.location.href = targetUrl;
+      try {
+        const res = await fetch(
+          `/__kroma/open-download?url=${encodeURIComponent(targetUrl)}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) {
+          window.location.href = targetUrl;
+        }
+      } catch {
+        window.location.href = targetUrl;
+      }
       setTimeout(() => setIsUpdating(false), 1800);
       return;
     }

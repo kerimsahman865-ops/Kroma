@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import kromaIconUrl from '../../assets/kroma-icon.png';
 import { APP_VERSION } from '../../version';
 import {
@@ -239,6 +239,28 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
   const [installedApps, setInstalledApps] = useState<Record<string, boolean>>(loadInstalledApps);
   const [downloadingAppId, setDownloadingAppId] = useState<string | null>(null);
   const [appProgress, setAppProgress] = useState<number>(0);
+  const [updateCheckStatus, setUpdateCheckStatus] = useState<
+    'idle' | 'checking' | 'latest' | 'available' | 'offline'
+  >('idle');
+
+  useEffect(() => {
+    const onStatus = (e: Event) => {
+      const detail = (e as CustomEvent<{ status?: string }>).detail;
+      if (!detail?.status) return;
+      if (
+        detail.status === 'latest' ||
+        detail.status === 'available' ||
+        detail.status === 'offline'
+      ) {
+        setUpdateCheckStatus(detail.status);
+        if (detail.status !== 'available') {
+          window.setTimeout(() => setUpdateCheckStatus('idle'), 3000);
+        }
+      }
+    };
+    window.addEventListener('kroma-update-status', onStatus);
+    return () => window.removeEventListener('kroma-update-status', onStatus);
+  }, []);
 
   if (!isOpen && !standalone) return null;
 
@@ -488,7 +510,25 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
           <div className="p-3 border-t border-[#2E2E2E] space-y-2">
             {renderDesktopDownload(true)}
             <div className="text-[10px] font-mono text-[#7E7E7E] flex items-center justify-between px-0.5">
-              <span>v{APP_VERSION}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setUpdateCheckStatus('checking');
+                  window.dispatchEvent(new CustomEvent('kroma-check-update'));
+                }}
+                title="Click to check for updates"
+                className="hover:text-[#EBEBEB] transition-colors cursor-pointer"
+              >
+                {updateCheckStatus === 'checking'
+                  ? 'Checking...'
+                  : updateCheckStatus === 'latest'
+                  ? `v${APP_VERSION} · Up to date`
+                  : updateCheckStatus === 'offline'
+                  ? `v${APP_VERSION} · Offline`
+                  : updateCheckStatus === 'available'
+                  ? 'Update found'
+                  : `v${APP_VERSION} · Check`}
+              </button>
               <span>{installedCount} / {STUDIO_APPS.length} READY</span>
             </div>
           </div>
