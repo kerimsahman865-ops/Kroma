@@ -33,8 +33,25 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK environment
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK at: $SDK_DIR"
+          if [ ! -d "$SDK_DIR" ]; then
+            echo "ERROR: Android SDK directory not found at $SDK_DIR"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK_DIR" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          echo "Found sdkmanager: ${SDKMANAGER:-none}"
+          if [ -n "$SDKMANAGER" ]; then
+            chmod +x "$SDKMANAGER"
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+          fi
+          ls -la "$SDK_DIR/platforms" || true
+          ls -la "$SDK_DIR/build-tools" || true
 
       - name: Install project dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
@@ -50,6 +67,8 @@ jobs:
           rm -rf android
           npx cap add android
           npx cap sync android
+          printf "sdk.dir=%s\n" "$ANDROID_HOME" > android/local.properties
+          cat android/local.properties
 
       - name: Apply Kroma icons, colors and version
         run: |
@@ -137,9 +156,6 @@ jobs:
 
           print(f'Patched Android project: version={version} (code={version_code})')
           EOF
-
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Build Android APK
         working-directory: android
