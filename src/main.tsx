@@ -22,11 +22,14 @@ if (typeof window !== 'undefined') {
 
   if ('serviceWorker' in navigator) {
     try {
+      const isCapacitorNative = Boolean(
+        (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+      );
       const isElectron =
         /Electron/i.test(navigator.userAgent) ||
         (window.location.hostname === '127.0.0.1' && window.location.port === '47123');
 
-      if (isElectron) {
+      if (isElectron || isCapacitorNative) {
         navigator.serviceWorker
           .getRegistrations()
           .then((regs) => {

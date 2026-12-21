@@ -1,0 +1,169 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-android-apk
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install project dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Install Capacitor Android tools
+        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 --legacy-peer-deps --no-audit --no-fund
+
+      - name: Generate Android project
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply Kroma icons, colors and version
+        run: |
+          python3 -m pip install --break-system-packages -q pillow
+          python3 - <<'EOF'
+          import json, os, re
+          from PIL import Image
+
+          with open('package.json', 'r', encoding='utf-8') as f:
+              version = json.load(f).get('version', '1.0.0')
+
+          parts = [int(p) for p in re.findall(r'\d+', version)[:3]]
+          while len(parts) < 3:
+              parts.append(0)
+          version_code = parts[0] * 10000 + parts[1] * 100 + parts[2]
+          if version_code < 1:
+              version_code = 1
+
+          gradle_path = 'android/app/build.gradle'
+          with open(gradle_path, 'r', encoding='utf-8') as f:
+              gradle = f.read()
+          gradle = re.sub(r'versionCode\s+\d+', f'versionCode {version_code}', gradle, count=1)
+          gradle = re.sub(r'versionName\s+"[^"]+"', f'versionName "{version}"', gradle, count=1)
+          with open(gradle_path, 'w', encoding='utf-8') as f:
+              f.write(gradle)
+
+          bg_color = '#141414'
+          bg_xml_path = 'android/app/src/main/res/values/ic_launcher_background.xml'
+          os.makedirs(os.path.dirname(bg_xml_path), exist_ok=True)
+          with open(bg_xml_path, 'w', encoding='utf-8') as f:
+              f.write(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<resources>\n'
+                  f'    <color name="ic_launcher_background">{bg_color}</color>\n'
+                  '</resources>\n'
+              )
+
+          colors_path = 'android/app/src/main/res/values/colors.xml'
+          if os.path.exists(colors_path):
+              with open(colors_path, 'r', encoding='utf-8') as f:
+                  colors = f.read()
+              for name in ('colorPrimary', 'colorPrimaryDark'):
+                  colors = re.sub(
+                      rf'(<color name="{name}">)[^<]+(</color>)',
+                      rf'\1{bg_color}\2',
+                      colors,
+                  )
+              with open(colors_path, 'w', encoding='utf-8') as f:
+                  f.write(colors)
+
+          icon_src = Image.open('public/pwa-512x512.png').convert('RGBA')
+          fg_src = Image.open('public/pwa-maskable-512x512.png').convert('RGBA')
+
+          launcher_sizes = {
+              'mipmap-mdpi': (48, 108),
+              'mipmap-hdpi': (72, 162),
+              'mipmap-xhdpi': (96, 216),
+              'mipmap-xxhdpi': (144, 324),
+              'mipmap-xxxhdpi': (192, 432),
+          }
+
+          res_dir = 'android/app/src/main/res'
+          for folder, (legacy_px, fg_px) in launcher_sizes.items():
+              target_dir = os.path.join(res_dir, folder)
+              if not os.path.isdir(target_dir):
+                  continue
+              legacy_img = icon_src.resize((legacy_px, legacy_px), Image.Resampling.LANCZOS)
+              legacy_img.save(os.path.join(target_dir, 'ic_launcher.png'))
+              legacy_img.save(os.path.join(target_dir, 'ic_launcher_round.png'))
+
+              fg_img = fg_src.resize((fg_px, fg_px), Image.Resampling.LANCZOS)
+              fg_img.save(os.path.join(target_dir, 'ic_launcher_foreground.png'))
+
+          for name in os.listdir(res_dir):
+              if name.startswith('drawable'):
+                  splash_path = os.path.join(res_dir, name, 'splash.png')
+                  if os.path.exists(splash_path):
+                      with Image.open(splash_path) as existing:
+                          sw, sh = existing.size
+                      canvas = Image.new('RGBA', (sw, sh), (20, 20, 20, 255))
+                      mark_size = max(64, int(min(sw, sh) * 0.28))
+                      mark = icon_src.resize((mark_size, mark_size), Image.Resampling.LANCZOS)
+                      canvas.paste(mark, ((sw - mark_size) // 2, (sh - mark_size) // 2), mark)
+                      canvas.convert('RGB').save(splash_path)
+
+          print(f'Patched Android project: version={version} (code={version_code})')
+          EOF
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Copy APK to release folder
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/Kroma-Studio.apk
+          ls -lh release/Kroma-Studio.apk
+
+      - name: Upload Kroma Studio APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kroma-Studio-Android-APK
+          path: release/Kroma-Studio.apk
+          if-no-files-found: error
+
+      - name: Publish APK to latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Kroma Studio Desktop
+          make_latest: "true"
+          files: release/Kroma-Studio.apk

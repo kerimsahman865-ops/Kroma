@@ -14,13 +14,24 @@ export function usePWAInstall() {
   });
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [isElectron, setIsElectron] = useState(false);
+  const [isNativeApp, setIsNativeApp] = useState(false);
   const [inIframe, setInIframe] = useState(false);
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
+    const nativeCap = Boolean(
+      (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    );
+    setIsNativeApp(nativeCap);
+
+    const standaloneMedia = window.matchMedia('(display-mode: standalone)');
+    const checkStandalone = () =>
+      nativeCap ||
+      standaloneMedia.matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsInstalled(isStandalone);
+    setIsInstalled(checkStandalone());
 
     try {
       setInIframe(window.self !== window.top);
@@ -29,7 +40,21 @@ export function usePWAInstall() {
     }
 
     const userAgent = window.navigator.userAgent.toLowerCase();
-    setIsIOS(/iphone|ipad|ipod/.test(userAgent));
+    const iosDevice =
+      /iphone|ipad|ipod/.test(userAgent) ||
+      (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+    const androidDevice = /android/.test(userAgent);
+    const electronApp = /electron/.test(userAgent);
+    const mobileDevice =
+      iosDevice ||
+      androidDevice ||
+      /mobile/.test(userAgent) ||
+      (window.navigator.maxTouchPoints > 1 && window.matchMedia('(pointer: coarse)').matches);
+
+    setIsIOS(iosDevice);
+    setIsAndroid(androidDevice);
+    setIsElectron(electronApp);
+    setIsMobile(mobileDevice);
 
     if (window.__kromaDeferredPrompt) {
       setDeferredPrompt(window.__kromaDeferredPrompt as BeforeInstallPromptEvent);
@@ -53,14 +78,24 @@ export function usePWAInstall() {
       window.__kromaDeferredPrompt = null;
     };
 
+    const handleDisplayModeChange = () => {
+      setIsInstalled(checkStandalone());
+    };
+
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('kroma-install-ready', handleReady);
     window.addEventListener('appinstalled', handleAppInstalled);
+    if (typeof standaloneMedia.addEventListener === 'function') {
+      standaloneMedia.addEventListener('change', handleDisplayModeChange);
+    }
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('kroma-install-ready', handleReady);
       window.removeEventListener('appinstalled', handleAppInstalled);
+      if (typeof standaloneMedia.removeEventListener === 'function') {
+        standaloneMedia.removeEventListener('change', handleDisplayModeChange);
+      }
     };
   }, []);
 
@@ -83,6 +118,10 @@ export function usePWAInstall() {
     isInstallable: !!deferredPrompt,
     isInstalled,
     isIOS,
+    isAndroid,
+    isMobile,
+    isElectron,
+    isNativeApp,
     inIframe,
     install,
   };

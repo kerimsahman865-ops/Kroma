@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import kromaIconUrl from '../../assets/kroma-icon.png';
 import { APP_VERSION } from '../../version';
+import { DIRECT_ANDROID_APK_URL, PWAInstallButton } from '../PWAInstallBanner';
+import { usePWAInstall } from '../../hooks/usePWAInstall';
 import {
   ArrowUpRight,
   Check,
@@ -236,6 +238,7 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
   onClose,
   onLaunchApp,
 }) => {
+  const { isMobile, isAndroid, isInstalled, isNativeApp } = usePWAInstall();
   const [installedApps, setInstalledApps] = useState<Record<string, boolean>>(loadInstalledApps);
   const [downloadingAppId, setDownloadingAppId] = useState<string | null>(null);
   const [appProgress, setAppProgress] = useState<number>(0);
@@ -323,19 +326,69 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
       );
     }
 
+    if (isNativeApp) {
+      return (
+        <div
+          className={`flex items-center gap-1.5 rounded-[3px] bg-[#2C2C2C] border border-[#3E3E3E] text-[#D4D4D4] text-[11px] font-medium px-2.5 py-1.5 ${
+            fullWidth ? 'w-full justify-center' : ''
+          }`}
+        >
+          <Check className="w-3.5 h-3.5 text-[#378EF0]" />
+          <span>Android App</span>
+        </div>
+      );
+    }
+
+    if (isMobile) {
+      if (isAndroid) {
+        return (
+          <div className={fullWidth ? 'space-y-1.5 w-full' : 'flex items-center gap-1.5'}>
+            <a
+              href={DIRECT_ANDROID_APK_URL}
+              download="Kroma-Studio.apk"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex items-center justify-center gap-1.5 rounded-[3px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-[11.5px] font-medium px-3 py-1.5 transition-colors whitespace-nowrap ${
+                fullWidth ? 'w-full' : ''
+              }`}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{fullWidth ? 'Download Android App (.apk)' : 'Get APK'}</span>
+            </a>
+          </div>
+        );
+      }
+      if (isInstalled) {
+        return (
+          <div
+            className={`flex items-center gap-1.5 rounded-[3px] bg-[#2C2C2C] border border-[#3E3E3E] text-[#D4D4D4] text-[11px] font-medium px-2.5 py-1.5 ${
+              fullWidth ? 'w-full justify-center' : ''
+            }`}
+          >
+            <Check className="w-3.5 h-3.5 text-[#378EF0]" />
+            <span>Installed</span>
+          </div>
+        );
+      }
+      return <PWAInstallButton variant={fullWidth ? 'primary' : 'compact'} />;
+    }
+
     return (
-      <a
-        href={DIRECT_SETUP_ZIP_URL}
-        download="Kroma-Studio-Setup.zip"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`flex items-center justify-center gap-1.5 rounded-[3px] bg-[#2C2C2C] hover:bg-[#383838] border border-[#454545] text-[#EBEBEB] text-[11.5px] font-medium px-3 py-1.5 transition-colors ${
-          fullWidth ? 'w-full' : ''
-        }`}
-      >
-        <Download className="w-3.5 h-3.5" />
-        <span>Download Desktop</span>
-      </a>
+      <div className={fullWidth ? 'space-y-1.5 w-full' : 'flex items-center gap-1.5'}>
+        {!isInstalled && <PWAInstallButton variant={fullWidth ? 'primary' : 'compact'} />}
+        <a
+          href={DIRECT_SETUP_ZIP_URL}
+          download="Kroma-Studio-Setup.zip"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`flex items-center justify-center gap-1.5 rounded-[3px] bg-[#2C2C2C] hover:bg-[#383838] border border-[#454545] text-[#EBEBEB] text-[11.5px] font-medium px-3 py-1.5 transition-colors whitespace-nowrap ${
+            fullWidth ? 'w-full' : ''
+          }`}
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>Download Desktop</span>
+        </a>
+      </div>
     );
   };
 
@@ -456,9 +509,36 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
 
   if (standalone) {
     return (
-      <div className="w-screen h-screen bg-[#232323] text-[#EBEBEB] flex overflow-hidden select-none">
-        {/* Adobe Premiere Pro Style Left Sidebar */}
-        <aside className="w-[224px] bg-[#1C1C1C] border-r border-[#353535] flex flex-col justify-between shrink-0">
+      <div className="w-screen h-[100dvh] bg-[#232323] text-[#EBEBEB] flex flex-col md:flex-row overflow-hidden select-none">
+        {/* Compact Mobile Top Bar */}
+        <header className="md:hidden h-12 px-3 bg-[#1C1C1C] border-b border-[#353535] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <img src={kromaIconUrl} alt="Kroma" className="w-6 h-6 rounded-[3px] shrink-0" />
+            <span className="font-semibold tracking-tight text-[#EBEBEB] text-[14px] truncate">
+              Kroma Studio
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!runningDesktopApp && !isInstalled && <PWAInstallButton variant="compact" />}
+            <button
+              type="button"
+              onClick={() => onLaunchApp('photo')}
+              className="py-1 px-2.5 rounded-[3px] bg-[#2C2C2C] border border-[#424242] text-[#EBEBEB] text-[11px] font-medium cursor-pointer"
+            >
+              Photo
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('video')}
+              className="py-1 px-2.5 rounded-[3px] bg-[#2C2C2C] border border-[#424242] text-[#EBEBEB] text-[11px] font-medium cursor-pointer"
+            >
+              Video
+            </button>
+          </div>
+        </header>
+
+        {/* Adobe Premiere Pro Style Left Sidebar (Desktop) */}
+        <aside className="hidden md:flex w-[224px] bg-[#1C1C1C] border-r border-[#353535] flex-col justify-between shrink-0">
           <div>
             <div className="h-12 px-4 flex items-center gap-2.5 border-b border-[#2E2E2E]">
               <img
@@ -536,25 +616,66 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
 
         {/* Main Flat Workspace Area */}
         <main className="flex-1 bg-[#232323] overflow-y-auto flex flex-col">
-          <div className="h-12 px-7 border-b border-[#353535] bg-[#202020] flex items-center justify-between shrink-0">
+          <div className="hidden md:flex h-12 px-7 border-b border-[#353535] bg-[#202020] items-center justify-between shrink-0">
             <h1 className="text-[14px] font-semibold text-[#EBEBEB]">Workspaces</h1>
             <span className="text-[11px] font-mono text-[#8A8A8A]">
               KROMA SUITE · {installedCount}/{STUDIO_APPS.length} READY
             </span>
           </div>
 
-          <div className="flex-1 p-7 max-w-5xl w-full space-y-6">
+          <div className="flex-1 p-4 md:p-7 max-w-5xl w-full space-y-4 md:space-y-6 pb-8">
             <div className="space-y-1">
-              <h2 className="text-[20px] font-semibold tracking-tight text-[#EBEBEB]">
+              <h2 className="text-[18px] md:text-[20px] font-semibold tracking-tight text-[#EBEBEB]">
                 Start a project
               </h2>
-              <p className="text-[12.5px] text-[#9E9E9E]">
+              <p className="text-[12px] md:text-[12.5px] text-[#9E9E9E]">
                 Open a dedicated workspace for video editing, keyframe effects, or layered photo retouching.
               </p>
             </div>
 
+            {!runningDesktopApp && !isNativeApp && (isAndroid || !isInstalled) && (
+              <div className="md:hidden bg-[#1C1C1C] border border-[#353535] rounded-[3px] p-3 flex flex-col gap-2">
+                <div className="text-[12px] text-[#D4D4D4]">
+                  {isAndroid ? (
+                    <>
+                      Download the real <strong className="text-white">Kroma Studio (.apk)</strong>{' '}
+                      app for your Android phone.
+                    </>
+                  ) : (
+                    <>
+                      Install <strong className="text-white">Kroma Studio</strong> on your phone for
+                      full-screen offline access.
+                    </>
+                  )}
+                </div>
+                {renderDesktopDownload(true)}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {STUDIO_APPS.map((app) => renderWorkspaceCard(app))}
+            </div>
+
+            <div className="md:hidden pt-2 text-[10.5px] font-mono text-[#7E7E7E] flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  setUpdateCheckStatus('checking');
+                  window.dispatchEvent(new CustomEvent('kroma-check-update'));
+                }}
+                className="hover:text-[#EBEBEB] transition-colors cursor-pointer"
+              >
+                {updateCheckStatus === 'checking'
+                  ? 'Checking...'
+                  : updateCheckStatus === 'latest'
+                  ? `v${APP_VERSION} · Up to date`
+                  : updateCheckStatus === 'offline'
+                  ? `v${APP_VERSION} · Offline`
+                  : updateCheckStatus === 'available'
+                  ? 'Update found'
+                  : `v${APP_VERSION} · Check`}
+              </button>
+              <span>{installedCount} / {STUDIO_APPS.length} READY</span>
             </div>
           </div>
         </main>

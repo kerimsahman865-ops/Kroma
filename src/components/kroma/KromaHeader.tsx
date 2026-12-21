@@ -2,6 +2,7 @@ import React from 'react';
 import { AspectRatio, DeviceMode } from '../../types/kroma';
 import { ASPECT_RATIOS } from '../../utils/kromaPresets';
 import { StudioAppId } from './KromaLauncherModal';
+import { PWAInstallButton } from '../PWAInstallBanner';
 import kromaIconUrl from '../../assets/kroma-icon.png';
 import {
   Download,
@@ -77,7 +78,7 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
             alt="Kroma"
             className="w-[18px] h-[18px] rounded-[2px] shrink-0"
           />
-          <span className="font-semibold text-[#EBEBEB] text-[12.5px] whitespace-nowrap">
+          <span className="font-semibold text-[#EBEBEB] text-[12.5px] whitespace-nowrap hidden sm:inline">
             Kroma
           </span>
         </button>
@@ -172,6 +173,8 @@ export const KromaHeader: React.FC<KromaHeaderProps> = ({
             />
           </div>
         )}
+
+        <PWAInstallButton variant="compact" />
 
         <button
           onClick={onOpenLauncher}

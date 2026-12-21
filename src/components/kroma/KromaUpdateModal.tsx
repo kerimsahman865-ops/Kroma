@@ -20,6 +20,12 @@ export const KromaUpdateModal: React.FC = () => {
     (/Electron/i.test(navigator.userAgent) ||
       (window.location.hostname === '127.0.0.1' && window.location.port === '47123'));
 
+  const isCapacitorNative =
+    typeof window !== 'undefined' &&
+    Boolean(
+      (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    );
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -214,6 +220,12 @@ export const KromaUpdateModal: React.FC = () => {
   const handleUpdateNow = async () => {
     if (isElectron) {
       await startElectronSelfUpdate();
+      return;
+    }
+
+    if (isCapacitorNative) {
+      window.location.href =
+        'https://github.com/kerimsahman865-ops/Kroma/releases/latest/download/Kroma-Studio.apk';
       return;
     }
 

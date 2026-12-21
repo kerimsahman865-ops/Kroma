@@ -1,0 +1,15 @@
+{
+  "appId": "com.kroma.studio",
+  "appName": "Kroma Studio",
+  "webDir": "dist",
+  "backgroundColor": "#141414",
+  "android": {
+    "backgroundColor": "#141414",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#141414"
+    }
+  }
+}
