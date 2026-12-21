@@ -40,6 +40,7 @@ import {
   Play,
   Video,
   Menu,
+  X,
 } from 'lucide-react';
 
 export type RailTab = 'media' | 'text' | 'animate' | 'elements' | 'luts' | 'fx' | 'audio' | 'brush';
@@ -72,6 +73,8 @@ interface KromaAssetBinProps {
   onClearDrawing: () => void;
   hasDrawingStrokes: boolean;
   onChangeTool: (tool: ActiveTool) => void;
+  mobile?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
@@ -94,9 +97,11 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
   onClearDrawing,
   hasDrawingStrokes,
   onChangeTool,
+  mobile = false,
+  onCloseMobile,
 }) => {
   const isPhotoMode = activeApp === 'photo';
-  const [activeTab, setActiveTab] = useState<RailTab | null>('media');
+  const [activeTab, setActiveTab] = useState<RailTab | null>(requestedTab || 'media');
   const [textSubTab, setTextSubTab] = useState<'presets' | 'fonts'>('presets');
   const [fontCategory, setFontCategory] = useState<string>('All');
   const [fontSearch, setFontSearch] = useState<string>('');
@@ -341,34 +346,42 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
   };
 
   return (
-    <div className="flex shrink-0 select-none h-full gap-[3px]">
-      {/* Far-Left Vertical Tool Rail */}
-      <nav className="w-[54px] bg-[#1C1C1C] border border-[#353535] flex flex-col items-center py-1.5 gap-[2px] shrink-0 overflow-y-auto">
-        {railItems.map((item) => {
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => handleRailClick(item.id)}
-              className={`w-full py-2 flex flex-col items-center justify-center gap-1 transition-colors shrink-0 border-l-2 cursor-pointer ${
-                isActive
-                  ? 'bg-[#2A2A2A] border-[#1473E6] text-white'
-                  : 'border-transparent text-[#9E9E9E] hover:text-[#EBEBEB] hover:bg-[#252525]'
-              }`}
-              title={item.label}
-            >
-              {item.icon}
-              <span className="text-[9.5px] font-medium leading-none">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+    <div className={mobile ? 'flex flex-col w-full h-full select-none overflow-hidden' : 'flex shrink-0 select-none h-full gap-[3px]'}>
+      {/* Far-Left Vertical Tool Rail (Desktop only) */}
+      {!mobile && (
+        <nav className="w-[54px] bg-[#1C1C1C] border border-[#353535] flex flex-col items-center py-1.5 gap-[2px] shrink-0 overflow-y-auto">
+          {railItems.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleRailClick(item.id)}
+                className={`w-full py-2 flex flex-col items-center justify-center gap-1 transition-colors shrink-0 border-l-2 cursor-pointer ${
+                  isActive
+                    ? 'bg-[#2A2A2A] border-[#1473E6] text-white'
+                    : 'border-transparent text-[#9E9E9E] hover:text-[#EBEBEB] hover:bg-[#252525]'
+                }`}
+                title={item.label}
+              >
+                {item.icon}
+                <span className="text-[9.5px] font-medium leading-none">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Docked Premiere Pro Project / Effects Bin Panel */}
       {activeTab && (
-        <aside className="w-[280px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 overflow-hidden">
-          <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
-            <div className="h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] bg-[#232323] text-[11.5px] font-medium text-[#EBEBEB]">
+        <aside
+          className={
+            mobile
+              ? 'w-full h-full bg-[#1C1C1C] flex flex-col flex-1 overflow-hidden'
+              : 'w-[280px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 overflow-hidden'
+          }
+        >
+          <div className={`${mobile ? 'h-9 px-3 bg-[#171717]' : 'h-[28px] px-2 bg-[#1C1C1C]'} border-b border-[#353535] flex items-center justify-between shrink-0`}>
+            <div className={`h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] ${mobile ? 'bg-transparent text-[12px]' : 'bg-[#232323] text-[11.5px]'} font-medium text-[#EBEBEB]`}>
               <span className="truncate">
                 {activeTab === 'media' && 'Project: Media'}
                 {activeTab === 'text' && `Graphics (${FONT_LIBRARY.length} fonts)`}
@@ -379,14 +392,20 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                 {activeTab === 'audio' && 'Audio Library'}
                 {activeTab === 'brush' && 'Draw Tool'}
               </span>
-              <Menu className="w-3 h-3 text-[#7E7E7E] shrink-0" />
+              {!mobile && <Menu className="w-3 h-3 text-[#7E7E7E] shrink-0" />}
             </div>
             <button
-              onClick={() => setActiveTab(null)}
-              className="p-0.5 rounded-[2px] text-[#8E8E8E] hover:text-white hover:bg-[#323232] transition-colors cursor-pointer"
-              title="Collapse panel"
+              onClick={() => {
+                if (mobile && onCloseMobile) {
+                  onCloseMobile();
+                } else {
+                  setActiveTab(null);
+                }
+              }}
+              className="p-1 rounded-[2px] text-[#8E8E8E] hover:text-white hover:bg-[#323232] transition-colors cursor-pointer"
+              title={mobile ? 'Close panel' : 'Collapse panel'}
             >
-              <PanelLeftClose className="w-3.5 h-3.5" />
+              {mobile ? <X className="w-4 h-4" /> : <PanelLeftClose className="w-3.5 h-3.5" />}
             </button>
           </div>
 

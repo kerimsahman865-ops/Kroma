@@ -52,6 +52,7 @@ import {
   ArrowDownToLine,
   AlignCenterHorizontal,
   AlignCenterVertical,
+  X,
 } from 'lucide-react';
 
 export type InspectorTab = 'color' | 'optics' | 'lut' | 'text' | 'shape' | 'backdrop' | 'audio' | 'animate' | 'transform';
@@ -90,6 +91,8 @@ interface KromaInspectorProps {
   onBringToFront?: (clipId: string) => void;
   onSendToBack?: (clipId: string) => void;
   onReorderLayer?: (clipId: string, dir: 'up' | 'down') => void;
+  mobile?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const KromaInspector: React.FC<KromaInspectorProps> = ({
@@ -122,6 +125,8 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
   onBringToFront,
   onSendToBack,
   onReorderLayer,
+  mobile = false,
+  onCloseMobile,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('color');
   const [showScope, setShowScope] = useState(false);
@@ -173,12 +178,28 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
 
   if (!selectedClip) {
     return (
-      <aside className="w-[332px] bg-[#232323] border border-[#353535] flex flex-col select-none shrink-0 overflow-hidden">
-        <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center shrink-0">
-          <div className="h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] bg-[#232323] text-[11.5px] font-medium text-[#EBEBEB]">
+      <aside
+        className={
+          mobile
+            ? 'w-full h-full bg-[#1C1C1C] flex flex-col select-none overflow-hidden'
+            : 'w-[332px] bg-[#232323] border border-[#353535] flex flex-col select-none shrink-0 overflow-hidden'
+        }
+      >
+        <div className={`${mobile ? 'h-9 px-3 bg-[#171717]' : 'h-[28px] px-2 bg-[#1C1C1C]'} border-b border-[#353535] flex items-center justify-between shrink-0`}>
+          <div className={`h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] ${mobile ? 'bg-transparent text-[12px]' : 'bg-[#232323] text-[11.5px]'} font-medium text-[#EBEBEB]`}>
             <span>Effect Controls</span>
-            <Menu className="w-3 h-3 text-[#7E7E7E]" />
+            {!mobile && <Menu className="w-3 h-3 text-[#7E7E7E]" />}
           </div>
+          {mobile && onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="p-1 text-[#9E9E9E] hover:text-white cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
           <Sliders className="w-5 h-5 text-[#6E6E6E] mb-2" />
@@ -382,12 +403,18 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
   );
 
   return (
-    <aside className="w-[332px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden">
+    <aside
+      className={
+        mobile
+          ? 'w-full h-full bg-[#1C1C1C] flex flex-col shrink-0 select-none overflow-hidden'
+          : 'w-[332px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden'
+      }
+    >
       {/* Docked Premiere Pro Effect Controls Tab Bar */}
-      <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
-        <div className="h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] bg-[#232323] text-[11.5px] font-medium text-[#EBEBEB]">
-          <span>Effect Controls</span>
-          <Menu className="w-3 h-3 text-[#7E7E7E]" />
+      <div className={`${mobile ? 'h-9 px-3 bg-[#171717]' : 'h-[28px] px-2 bg-[#1C1C1C]'} border-b border-[#353535] flex items-center justify-between shrink-0`}>
+        <div className={`h-full px-2 flex items-center gap-1.5 border-b-2 border-[#1473E6] ${mobile ? 'bg-transparent text-[12px]' : 'bg-[#232323] text-[11.5px]'} font-medium text-[#EBEBEB] min-w-0`}>
+          <span className="truncate">{mobile ? selectedClip.name : 'Effect Controls'}</span>
+          {!mobile && <Menu className="w-3 h-3 text-[#7E7E7E]" />}
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
           <button
@@ -409,6 +436,16 @@ export const KromaInspector: React.FC<KromaInspectorProps> = ({
           >
             {selectedClip.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
           </button>
+          {mobile && onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="p-1 ml-1 text-[#9E9E9E] hover:text-white cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 

@@ -35,6 +35,7 @@ interface KromaTimelineProps {
   onMoveClip?: (clipId: string, newStart: number) => void;
   onTrimClip?: (clipId: string, edge: 'left' | 'right', deltaSec: number) => void;
   onAddKeyframeAtPlayhead?: (clipId: string) => void;
+  mobile?: boolean;
 }
 
 interface DragState {
@@ -62,11 +63,12 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
   onMoveClip,
   onTrimClip,
   onAddKeyframeAtPlayhead,
+  mobile = false,
 }) => {
   const rulerRef = useRef<HTMLDivElement | null>(null);
   const trackContainerRef = useRef<HTMLDivElement | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
-  const [timelineZoom, setTimelineZoom] = useState(1);
+  const [timelineZoom, setTimelineZoom] = useState(mobile ? 1.5 : 1);
   const [isSnapping, setIsSnapping] = useState(true);
   const [dragState, setDragState] = useState<DragState | null>(null);
 
@@ -112,8 +114,8 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
   useEffect(() => {
     if (!dragState) return;
 
-    const handleWinMove = (e: MouseEvent) => {
-      const dx = e.clientX - dragState.originClientX;
+    const applyMove = (clientX: number) => {
+      const dx = clientX - dragState.originClientX;
       const deltaSec = (dx / Math.max(1, dragState.trackWidthPx)) * duration;
 
       if (dragState.mode === 'move' && onMoveClip) {
@@ -139,28 +141,39 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
         onMoveClip(dragState.clipId, Number(nextStart.toFixed(2)));
       } else if (dragState.mode === 'trim-left' && onTrimClip) {
         const appliedDelta = Number(deltaSec.toFixed(2));
-        setDragState((prev) => (prev ? { ...prev, originClientX: e.clientX } : null));
+        setDragState((prev) => (prev ? { ...prev, originClientX: clientX } : null));
         if (Math.abs(appliedDelta) >= 0.02) {
           onTrimClip(dragState.clipId, 'left', appliedDelta);
         }
       } else if (dragState.mode === 'trim-right' && onTrimClip) {
         const appliedDelta = Number(deltaSec.toFixed(2));
-        setDragState((prev) => (prev ? { ...prev, originClientX: e.clientX } : null));
+        setDragState((prev) => (prev ? { ...prev, originClientX: clientX } : null));
         if (Math.abs(appliedDelta) >= 0.02) {
           onTrimClip(dragState.clipId, 'right', appliedDelta);
         }
       }
     };
 
-    const handleWinUp = () => {
-      setDragState(null);
+    const handleWinMove = (e: MouseEvent) => applyMove(e.clientX);
+    const handleWinTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        applyMove(e.touches[0].clientX);
+      }
     };
+    const handleWinUp = () => setDragState(null);
 
     window.addEventListener('mousemove', handleWinMove);
     window.addEventListener('mouseup', handleWinUp);
+    window.addEventListener('touchmove', handleWinTouchMove, { passive: false });
+    window.addEventListener('touchend', handleWinUp);
+    window.addEventListener('touchcancel', handleWinUp);
     return () => {
       window.removeEventListener('mousemove', handleWinMove);
       window.removeEventListener('mouseup', handleWinUp);
+      window.removeEventListener('touchmove', handleWinTouchMove);
+      window.removeEventListener('touchend', handleWinUp);
+      window.removeEventListener('touchcancel', handleWinUp);
     };
   }, [dragState, duration, isSnapping, currentTime, clips, onMoveClip, onTrimClip]);
 
@@ -192,13 +205,41 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
     onSeek(getTimeFromPixel(e.clientX));
   };
 
+  const handleRulerTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 0) return;
+    setIsScrubbing(true);
+    onSeek(getTimeFromPixel(e.touches[0].clientX));
+  };
+
   const handleRulerMouseMove = (e: React.MouseEvent) => {
     if (!isScrubbing) return;
     onSeek(getTimeFromPixel(e.clientX));
   };
 
+  const handleRulerTouchMove = (e: React.TouchEvent) => {
+    if (!isScrubbing || e.touches.length === 0) return;
+    onSeek(getTimeFromPixel(e.touches[0].clientX));
+  };
+
   const handleRulerMouseUp = () => {
     setIsScrubbing(false);
+  };
+
+  const beginClipDrag = (
+    clientX: number,
+    clip: KromaClip,
+    mode: 'move' | 'trim-left' | 'trim-right'
+  ) => {
+    onSelectClip(clip.id);
+    const widthPx = trackContainerRef.current?.clientWidth || 600;
+    setDragState({
+      mode,
+      clipId: clip.id,
+      originClientX: clientX,
+      initialStart: clip.start,
+      initialDuration: clip.duration,
+      trackWidthPx: widthPx,
+    });
   };
 
   const startClipDrag = (
@@ -207,16 +248,17 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
     mode: 'move' | 'trim-left' | 'trim-right'
   ) => {
     e.stopPropagation();
-    onSelectClip(clip.id);
-    const widthPx = trackContainerRef.current?.clientWidth || 600;
-    setDragState({
-      mode,
-      clipId: clip.id,
-      originClientX: e.clientX,
-      initialStart: clip.start,
-      initialDuration: clip.duration,
-      trackWidthPx: widthPx,
-    });
+    beginClipDrag(e.clientX, clip, mode);
+  };
+
+  const startClipTouchDrag = (
+    e: React.TouchEvent,
+    clip: KromaClip,
+    mode: 'move' | 'trim-left' | 'trim-right'
+  ) => {
+    if (e.touches.length === 0) return;
+    e.stopPropagation();
+    beginClipDrag(e.touches[0].clientX, clip, mode);
   };
 
   const handleSplit = () => {
@@ -277,61 +319,76 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
       onMouseMove={handleRulerMouseMove}
       onMouseUp={handleRulerMouseUp}
       onMouseLeave={handleRulerMouseUp}
-      className="h-[224px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden"
+      onTouchMove={handleRulerTouchMove}
+      onTouchEnd={handleRulerMouseUp}
+      onTouchCancel={handleRulerMouseUp}
+      className={`${
+        mobile
+          ? 'h-[192px] bg-[#141414] border-t border-[#2E2E2E]'
+          : 'h-[224px] bg-[#232323] border border-[#353535]'
+      } flex flex-col shrink-0 select-none overflow-hidden`}
     >
-      {/* Docked Premiere Pro Panel Tab Bar */}
-      <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
-        <div className="flex items-center h-full gap-1">
-          <div className="h-full px-2.5 flex items-center gap-1.5 border-b-2 border-[#1473E6] text-[11.5px] font-medium text-[#EBEBEB] bg-[#232323]">
-            <span>{isEffectsMode ? 'Composition Timeline' : 'Timeline: Sequence 01'}</span>
-            <Menu className="w-3 h-3 text-[#7E7E7E] ml-1" />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          {/* Stereo Audio Meter */}
-          <div className="hidden sm:flex items-center gap-1.5">
-            <Volume2 className="w-3 h-3 text-[#8C8C8C]" />
-            <div className="flex flex-col gap-[2px] w-16">
-              <div className="h-[3px] bg-[#121212] overflow-hidden">
-                <div
-                  className="h-full bg-[#4CA86B] transition-all duration-75"
-                  style={{ width: `${vuLeft * 100}%` }}
-                />
-              </div>
-              <div className="h-[3px] bg-[#121212] overflow-hidden">
-                <div
-                  className="h-full bg-[#4CA86B] transition-all duration-75"
-                  style={{ width: `${vuRight * 100}%` }}
-                />
-              </div>
+      {/* Docked Premiere Pro Panel Tab Bar (Desktop) */}
+      {!mobile && (
+        <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
+          <div className="flex items-center h-full gap-1">
+            <div className="h-full px-2.5 flex items-center gap-1.5 border-b-2 border-[#1473E6] text-[11.5px] font-medium text-[#EBEBEB] bg-[#232323]">
+              <span>{isEffectsMode ? 'Composition Timeline' : 'Timeline: Sequence 01'}</span>
+              <Menu className="w-3 h-3 text-[#7E7E7E] ml-1" />
             </div>
           </div>
 
-          <div className="flex items-center gap-0.5 bg-[#161616] rounded-[2px] border border-[#353535]">
-            <button
-              onClick={() => setTimelineZoom((z) => Math.max(0.75, z - 0.25))}
-              className="p-0.5 px-1 text-[#9E9E9E] hover:text-white cursor-pointer"
-              title="Zoom out timeline"
-            >
-              <ZoomOut className="w-3 h-3" />
-            </button>
-            <span className="text-[10px] font-mono text-[#CCCCCC] px-1 tabular-nums">
-              {Math.round(timelineZoom * 100)}%
-            </span>
-            <button
-              onClick={() => setTimelineZoom((z) => Math.min(2.5, z + 0.25))}
-              className="p-0.5 px-1 text-[#9E9E9E] hover:text-white cursor-pointer"
-              title="Zoom in timeline"
-            >
-              <ZoomIn className="w-3 h-3" />
-            </button>
+          <div className="flex items-center gap-2.5">
+            {/* Stereo Audio Meter */}
+            <div className="hidden sm:flex items-center gap-1.5">
+              <Volume2 className="w-3 h-3 text-[#8C8C8C]" />
+              <div className="flex flex-col gap-[2px] w-16">
+                <div className="h-[3px] bg-[#121212] overflow-hidden">
+                  <div
+                    className="h-full bg-[#4CA86B] transition-all duration-75"
+                    style={{ width: `${vuLeft * 100}%` }}
+                  />
+                </div>
+                <div className="h-[3px] bg-[#121212] overflow-hidden">
+                  <div
+                    className="h-full bg-[#4CA86B] transition-all duration-75"
+                    style={{ width: `${vuRight * 100}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-0.5 bg-[#161616] rounded-[2px] border border-[#353535]">
+              <button
+                onClick={() => setTimelineZoom((z) => Math.max(0.75, z - 0.25))}
+                className="p-0.5 px-1 text-[#9E9E9E] hover:text-white cursor-pointer"
+                title="Zoom out timeline"
+              >
+                <ZoomOut className="w-3 h-3" />
+              </button>
+              <span className="text-[10px] font-mono text-[#CCCCCC] px-1 tabular-nums">
+                {Math.round(timelineZoom * 100)}%
+              </span>
+              <button
+                onClick={() => setTimelineZoom((z) => Math.min(2.5, z + 0.25))}
+                className="p-0.5 px-1 text-[#9E9E9E] hover:text-white cursor-pointer"
+                title="Zoom in timeline"
+              >
+                <ZoomIn className="w-3 h-3" />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Compact Action Toolbar */}
-      <div className="h-[30px] bg-[#202020] border-b border-[#323232] px-2.5 flex items-center gap-1 shrink-0">
+      <div
+        className={`${
+          mobile
+            ? 'h-[34px] bg-[#181818] border-b border-[#2A2A2A] px-2 overflow-x-auto'
+            : 'h-[30px] bg-[#202020] border-b border-[#323232] px-2.5'
+        } flex items-center gap-1 shrink-0`}
+      >
         {isEffectsMode && onAddKeyframeAtPlayhead && (
           <>
             <button
@@ -427,29 +484,63 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
             <span className="text-[#66ADFF]">{selectedClip.easing || 'ease-in-out'}</span>
           </div>
         )}
+
+        {mobile && (
+          <div className="flex items-center gap-0.5 ml-auto bg-[#121212] rounded-[3px] border border-[#2F2F2F] shrink-0">
+            <button
+              type="button"
+              onClick={() => setTimelineZoom((z) => Math.max(1, Number((z - 0.5).toFixed(2))))}
+              className="p-1 text-[#9E9E9E] hover:text-white"
+              aria-label="Zoom out timeline"
+            >
+              <ZoomOut className="w-3 h-3" />
+            </button>
+            <span className="text-[9.5px] font-mono text-[#CCCCCC] px-0.5 tabular-nums">
+              {Math.round(timelineZoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setTimelineZoom((z) => Math.min(3.5, Number((z + 0.5).toFixed(2))))}
+              className="p-1 text-[#9E9E9E] hover:text-white"
+              aria-label="Zoom in timeline"
+            >
+              <ZoomIn className="w-3 h-3" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Tracks Area */}
       <div className="flex-1 flex overflow-hidden">
         {/* Track Headers */}
-        <div className="w-[82px] bg-[#1C1C1C] border-r border-[#353535] flex flex-col shrink-0">
-          <div className="h-[22px] border-b border-[#353535] flex items-center justify-center text-[9.5px] font-mono text-[#7E7E7E] uppercase">
-            {isEffectsMode ? 'Comp' : 'Tracks'}
+        <div
+          className={`${
+            mobile ? 'w-[44px] bg-[#161616] border-[#2A2A2A]' : 'w-[82px] bg-[#1C1C1C] border-[#353535]'
+          } border-r flex flex-col shrink-0`}
+        >
+          <div
+            className={`${
+              mobile ? 'h-[20px] border-[#2A2A2A]' : 'h-[22px] border-[#353535]'
+            } border-b flex items-center justify-center text-[9px] font-mono text-[#7E7E7E] uppercase`}
+          >
+            {mobile ? '' : isEffectsMode ? 'Comp' : 'Tracks'}
           </div>
           {tracks.map((t) => (
             <div
               key={t.id}
-              className="flex-1 border-b border-[#2B2B2B] px-2.5 flex items-center gap-2 text-[11px] bg-[#1F1F1F]"
+              className={`flex-1 border-b border-[#252525] flex items-center ${
+                mobile ? 'justify-center px-1 gap-0.5 bg-[#161616]' : 'px-2.5 gap-2 bg-[#1F1F1F]'
+              } text-[10px]`}
               title={t.title}
             >
               {t.icon}
-              <span className="font-mono text-[#CCCCCC] font-medium">{t.label}</span>
+              {!mobile && <span className="font-mono text-[#CCCCCC] font-medium">{t.label}</span>}
             </div>
           ))}
         </div>
 
         {/* Scrollable Ruler + Lanes */}
-        <div className="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#181818]">
+        <div className="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#121212]">
           <div
             ref={trackContainerRef}
             className="h-full flex flex-col relative"
@@ -459,7 +550,10 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
             <div
               ref={rulerRef}
               onMouseDown={handleRulerMouseDown}
-              className="h-[22px] bg-[#1E1E1E] border-b border-[#353535] relative cursor-pointer shrink-0"
+              onTouchStart={handleRulerTouchStart}
+              className={`${
+                mobile ? 'h-[20px] touch-none' : 'h-[22px]'
+              } bg-[#1A1A1A] border-b border-[#2E2E2E] relative cursor-pointer shrink-0`}
             >
               {Array.from({ length: Math.ceil(duration) + 1 }).map((_, sec) => {
                 const leftPercent = (sec / duration) * 100;
@@ -501,15 +595,20 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                         <div
                           key={clip.id}
                           onMouseDown={(e) => startClipDrag(e, clip, 'move')}
+                          onTouchStart={(e) =>
+                            isSelected ? startClipTouchDrag(e, clip, 'move') : undefined
+                          }
                           onClick={(e) => {
                             e.stopPropagation();
                             onSelectClip(clip.id);
                           }}
-                          className={`group absolute top-[2px] bottom-[2px] rounded-[2px] px-2 flex items-center justify-between cursor-grab active:cursor-grabbing border transition-colors overflow-hidden ${
+                          className={`group absolute top-[2px] bottom-[2px] ${
+                            mobile ? 'rounded-[5px] px-2.5' : 'rounded-[2px] px-2'
+                          } flex items-center justify-between cursor-grab active:cursor-grabbing border transition-colors overflow-hidden ${
                             t.clipClass
                           } ${
                             isSelected
-                              ? 'ring-1 ring-[#EBEBEB] border-[#EBEBEB] z-10'
+                              ? 'ring-1.5 ring-white border-white z-10 shadow-md'
                               : 'hover:brightness-110'
                           }`}
                           style={{
@@ -521,16 +620,34 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                           {/* Left Trim Handle */}
                           <div
                             onMouseDown={(e) => startClipDrag(e, clip, 'trim-left')}
-                            className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize z-30 bg-white/0 group-hover:bg-white/30 hover:!bg-[#1473E6] transition-colors"
+                            onTouchStart={(e) => startClipTouchDrag(e, clip, 'trim-left')}
+                            className={`absolute left-0 top-0 bottom-0 cursor-ew-resize z-30 transition-colors flex items-center justify-center ${
+                              mobile
+                                ? isSelected
+                                  ? 'w-3.5 bg-white/90 text-[#111] touch-none'
+                                  : 'w-2 bg-white/0'
+                                : 'w-1.5 bg-white/0 group-hover:bg-white/30 hover:!bg-[#1473E6]'
+                            }`}
                             title="Trim clip start"
-                          />
+                          >
+                            {mobile && isSelected && <span className="w-[2px] h-3 rounded-full bg-[#111]" />}
+                          </div>
 
                           {/* Right Trim Handle */}
                           <div
                             onMouseDown={(e) => startClipDrag(e, clip, 'trim-right')}
-                            className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize z-30 bg-white/0 group-hover:bg-white/30 hover:!bg-[#1473E6] transition-colors"
+                            onTouchStart={(e) => startClipTouchDrag(e, clip, 'trim-right')}
+                            className={`absolute right-0 top-0 bottom-0 cursor-ew-resize z-30 transition-colors flex items-center justify-center ${
+                              mobile
+                                ? isSelected
+                                  ? 'w-3.5 bg-white/90 text-[#111] touch-none'
+                                  : 'w-2 bg-white/0'
+                                : 'w-1.5 bg-white/0 group-hover:bg-white/30 hover:!bg-[#1473E6]'
+                            }`}
                             title="Trim clip end"
-                          />
+                          >
+                            {mobile && isSelected && <span className="w-[2px] h-3 rounded-full bg-[#111]" />}
+                          </div>
 
                           {clip.kind === 'image' && clip.mediaUrl && (
                             <div className="absolute inset-0 opacity-20 pointer-events-none flex overflow-hidden">

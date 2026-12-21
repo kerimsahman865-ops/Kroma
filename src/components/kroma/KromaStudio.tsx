@@ -7,7 +7,6 @@ import {
   BackgroundRemovalSettings,
   ColorGrading,
   CustomAnimationPreset,
-  DeviceMode,
   DrawingStroke,
   Keyframe,
   KromaClip,
@@ -29,7 +28,6 @@ import { KromaCanvas } from './KromaCanvas';
 import { InspectorTab, KromaInspector } from './KromaInspector';
 import { KromaTimeline } from './KromaTimeline';
 import { KromaLayersPanel } from './KromaLayersPanel';
-import { KromaMobileView } from './KromaMobileView';
 import { KromaExportModal } from './KromaExportModal';
 import { KromaLauncherModal, StudioAppId } from './KromaLauncherModal';
 import { KromaProjectsScreen } from './KromaProjectsScreen';
@@ -52,13 +50,18 @@ import {
   Film,
   Scissors,
   Download,
-  Smartphone,
-  Monitor,
   Square,
   RectangleHorizontal,
   RectangleVertical,
   Wand2,
   Layers,
+  Image as ImageIcon,
+  Type,
+  Play,
+  Shapes,
+  Music,
+  Brush,
+  Sliders,
 } from 'lucide-react';
 
 const CUSTOM_ANIMATIONS_STORAGE_KEY = 'kroma_custom_animations';
@@ -75,16 +78,15 @@ function getInitialAppFromUrl(): StudioAppId | null {
   return null;
 }
 
-function getDefaultDeviceMode(): DeviceMode {
-  if (typeof window === 'undefined') return 'pc';
-  const params = new URLSearchParams(window.location.search);
-  const devParam = params.get('device');
-  const appParam = params.get('app');
-  if (devParam === 'mobile' || devParam === 'phone' || appParam === 'mobile') return 'mobile';
-  if (devParam === 'pc' || devParam === 'desktop') return 'pc';
-  const saved = localStorage.getItem('kroma_device_mode');
-  if (saved === 'pc' || saved === 'mobile') return saved;
-  return window.innerWidth < 768 ? 'mobile' : 'pc';
+function detectMobileLayout(): boolean {
+  if (typeof window === 'undefined') return false;
+  const isCapacitorNative = Boolean(
+    (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+  );
+  if (isCapacitorNative) return true;
+  const ua = (navigator.userAgent || '').toLowerCase();
+  if (/android|iphone|ipod|mobile/.test(ua)) return true;
+  return window.innerWidth < 860;
 }
 
 function loadCustomAnimations(): CustomAnimationPreset[] {
@@ -99,8 +101,17 @@ function loadCustomAnimations(): CustomAnimationPreset[] {
   }
 }
 
+type MobileSheet = RailTab | 'inspector' | 'layers' | null;
+
 export const KromaStudio: React.FC = () => {
-  const [deviceMode, setDeviceMode] = useState<DeviceMode>(getDefaultDeviceMode);
+  const [isMobileLayout, setIsMobileLayout] = useState<boolean>(detectMobileLayout);
+  const [mobileSheet, setMobileSheet] = useState<MobileSheet>(null);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobileLayout(detectMobileLayout());
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const [projectTitle, setProjectTitle] = useState('Untitled Project');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
@@ -1394,13 +1405,10 @@ export const KromaStudio: React.FC = () => {
     setActiveApp(appId);
     setIsPlaying(false);
     kromaAudio.stop();
+    setMobileSheet(null);
     if (appId === 'mobile') {
-      setDeviceMode('mobile');
-      localStorage.setItem('kroma_device_mode', 'mobile');
       return;
     }
-    setDeviceMode('pc');
-    localStorage.setItem('kroma_device_mode', 'pc');
     setShowInspector(true);
     if (appId === 'photo') {
       setRequestedRailTab('media');
@@ -1515,7 +1523,7 @@ export const KromaStudio: React.FC = () => {
       title: '9:16 Vertical',
       subtitle: 'Reels, Shorts & mobile vertical canvas',
       category: 'Format',
-      icon: <Smartphone className="w-4 h-4" />,
+      icon: <RectangleVertical className="w-4 h-4" />,
       action: () => setAspectRatio('9:16'),
     },
     {
@@ -1583,34 +1591,12 @@ export const KromaStudio: React.FC = () => {
       action: () => setIsExportOpen(true),
     },
     {
-      id: 'action-mobile',
-      title: 'Switch to Mobile View',
-      subtitle: 'Use touch-optimized phone interface',
-      category: 'View',
-      icon: <Smartphone className="w-4 h-4" />,
-      action: () => {
-        setDeviceMode('mobile');
-        localStorage.setItem('kroma_device_mode', 'mobile');
-      },
-    },
-    {
       id: 'action-launcher',
       title: 'Open App Launcher & Downloads',
-      subtitle: 'Download desktop launcher or grab per-app shortcuts',
+      subtitle: 'Open workspaces or grab app downloads',
       category: 'View',
       icon: <Layers className="w-4 h-4" />,
       action: () => setIsLauncherOpen(true),
-    },
-    {
-      id: 'action-pc',
-      title: 'Switch to Desktop View',
-      subtitle: 'Use full desktop workstation layout',
-      category: 'View',
-      icon: <Monitor className="w-4 h-4" />,
-      action: () => {
-        setDeviceMode('pc');
-        localStorage.setItem('kroma_device_mode', 'pc');
-      },
     },
   ];
 
@@ -1726,37 +1712,264 @@ export const KromaStudio: React.FC = () => {
         />
       )}
 
-      {deviceMode === 'mobile' ? (
-        <KromaMobileView
-          aspectRatio={aspectRatio}
-          onChangeAspectRatio={setAspectRatio}
-          clips={clips}
-          currentTime={currentTime}
-          duration={sequenceDuration}
-          isPlaying={isPlaying}
-          onTogglePlay={togglePlay}
-          onSeek={setCurrentTime}
-          selectedClipId={selectedClipId}
-          onSelectClip={setSelectedClipId}
-          onUpdateColorGrade={handleUpdateColorGrade}
-          onUpdateTextConfig={handleUpdateTextConfig}
-          onAddClip={handleAddClip}
-          onSplitClip={handleSplitClip}
-          onDuplicateClip={handleDuplicateClip}
-          onDeleteClip={handleDeleteClip}
-          onApplyAnimationPreset={handleApplyAnimationPreset}
-          onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
-          onApplyQuickKeyframePattern={handleApplyQuickKeyframePattern}
-          onChangeDeviceMode={(mode) => {
-            setDeviceMode(mode);
-            localStorage.setItem('kroma_device_mode', mode);
-          }}
-          onOpenExport={() => setIsExportOpen(true)}
-          onOpenLauncher={() => setIsLauncherOpen(true)}
-          drawingStrokes={drawingStrokes}
-          isBrushActive={activeTool === 'brush'}
-          onToggleBrush={() => setActiveTool((t) => (t === 'brush' ? 'select' : 'brush'))}
-        />
+      {isMobileLayout ? (
+        <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden bg-[#111111] relative">
+          <KromaHeader
+            activeApp={activeApp}
+            projectTitle={projectTitle}
+            onUpdateTitle={setProjectTitle}
+            aspectRatio={aspectRatio}
+            onChangeAspectRatio={setAspectRatio}
+            mobile={true}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            canUndo={historyIndex > 0}
+            canRedo={historyIndex < history.length - 1}
+            onOpenExport={() => setIsExportOpen(true)}
+            onOpenLauncher={() => setIsLauncherOpen(true)}
+            onOpenProjects={() => {
+              if (activeProjectId && activeApp !== 'mobile') {
+                setSavedProjects((prev) => {
+                  const existing = prev.find((p) => p.id === activeProjectId);
+                  const now = Date.now();
+                  return upsertProject(prev, {
+                    id: activeProjectId,
+                    appId: activeApp,
+                    title: projectTitle.trim() || 'Untitled Project',
+                    aspectRatio,
+                    clips,
+                    drawingStrokes,
+                    createdAt: existing?.createdAt || now,
+                    updatedAt: now,
+                  });
+                });
+              }
+              setIsPlaying(false);
+              kromaAudio.stop();
+              setScreen('projects');
+            }}
+            onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+            showInspector={mobileSheet === 'inspector'}
+            onToggleInspector={() =>
+              setMobileSheet((prev) => (prev === 'inspector' ? null : 'inspector'))
+            }
+            masterVolume={masterVolume}
+            onChangeMasterVolume={handleMasterVolumeChange}
+          />
+
+          {/* Full Interactive Preview Canvas */}
+          <KromaCanvas
+            activeApp={activeApp}
+            aspectRatio={aspectRatio}
+            zoomLevel={zoomLevel}
+            onChangeZoom={setZoomLevel}
+            clips={canvasPreviewClips}
+            currentTime={currentTime}
+            duration={sequenceDuration}
+            isPlaying={activeApp === 'photo' ? false : isPlaying}
+            onTogglePlay={togglePlay}
+            onSeek={setCurrentTime}
+            selectedClipId={selectedClipId}
+            onSelectClip={setSelectedClipId}
+            onOpenContextMenu={(x, y, clipId) => setContextMenu({ x, y, clipId })}
+            onUpdateClipTransform={handleUpdateClipTransformDelta}
+            onUpdateTransform={handleUpdateTransform}
+            onUpdateShapeConfig={handleUpdateShapeConfigLive}
+            drawingStrokes={drawingStrokes}
+            onAddDrawingPoint={handleAddDrawingPoint}
+            activeTool={activeTool}
+            onChangeTool={setActiveTool}
+            mobile={true}
+          />
+
+          {/* Full-Featured Slide-Up Sheet (ALL Desktop Tools & Inspector) */}
+          {mobileSheet && (
+            <div className="absolute left-0 right-0 bottom-[56px] h-[52dvh] max-h-[460px] bg-[#1C1C1C] border-t border-[#3E3E3E] shadow-[0_-12px_32px_rgba(0,0,0,0.65)] z-40 flex flex-col overflow-hidden">
+              {mobileSheet === 'inspector' ? (
+                <KromaInspector
+                  selectedClip={selectedClip}
+                  currentTime={currentTime}
+                  onSeek={setCurrentTime}
+                  requestedTab={requestedInspectorTab}
+                  onClearRequestedTab={() => setRequestedInspectorTab(null)}
+                  onUpdateColorGrade={handleUpdateColorGrade}
+                  onUpdateTransform={handleUpdateTransform}
+                  onUpdateTextConfig={handleUpdateTextConfig}
+                  onUpdateShapeConfig={handleUpdateShapeConfig}
+                  onUpdateBackdropConfig={handleUpdateBackdropConfig}
+                  onUpdateClipMeta={handleUpdateClipMeta}
+                  onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+                  onUpdateKeyframe={handleUpdateKeyframe}
+                  onDeleteKeyframe={handleDeleteKeyframe}
+                  onApplyQuickKeyframePattern={handleApplyQuickKeyframePattern}
+                  onSaveCustomAnimationPreset={handleSaveCustomAnimationPreset}
+                  onRemoveBackground={handleRemoveBackground}
+                  onRestoreBackground={handleRestoreBackground}
+                  onOpenTouchUp={(clipId) => setTouchUpClipId(clipId)}
+                  onCompareOriginal={(clipId) => setCompareClipId(clipId)}
+                  bgProcessingClipId={bgProcessingClipId}
+                  bgProgress={bgProgress}
+                  bgError={bgError}
+                  aspectRatio={aspectRatio}
+                  onDuplicateClip={handleDuplicateClip}
+                  onDeleteClip={handleDeleteClip}
+                  onBringToFront={handleBringToFront}
+                  onSendToBack={handleSendToBack}
+                  onReorderLayer={handleReorderLayer}
+                  mobile={true}
+                  onCloseMobile={() => setMobileSheet(null)}
+                />
+              ) : mobileSheet === 'layers' ? (
+                <KromaLayersPanel
+                  clips={visibleClips}
+                  selectedClipId={selectedClipId}
+                  onSelectClip={(id) => setSelectedClipId(id)}
+                  onToggleHidden={handleToggleLayerHidden}
+                  onReorderLayer={handleReorderLayer}
+                  onDuplicateClip={handleDuplicateClip}
+                  onDeleteClip={handleDeleteClip}
+                  onUpdateTransform={handleUpdateTransform}
+                  onAddImageFile={handleAddPhotoFiles}
+                  onAddQuickLayer={handleAddQuickPhotoLayer}
+                  onRemoveBackground={(id) =>
+                    handleRemoveBackground(id, {
+                      mode: 'smart',
+                      globalMatch: false,
+                      fillHoles: true,
+                    })
+                  }
+                  onRestoreBackground={handleRestoreBackground}
+                  bgProcessingClipId={bgProcessingClipId}
+                  bgProgress={bgProgress}
+                  fullHeight={true}
+                />
+              ) : (
+                <KromaAssetBin
+                  key={mobileSheet}
+                  activeApp={activeApp}
+                  requestedTab={mobileSheet}
+                  onClearRequestedTab={() => setRequestedRailTab(null)}
+                  onAddClip={handleAddClip}
+                  onApplyLutToSelected={handleApplyLutToSelected}
+                  onApplyFxToSelected={handleApplyFxToSelected}
+                  onApplyAnimationPreset={handleApplyAnimationPreset}
+                  onApplyCustomAnimation={handleApplyCustomAnimation}
+                  customAnimationPresets={customAnimationPresets}
+                  onDeleteCustomAnimation={handleDeleteCustomAnimation}
+                  onInitCustomKeyframes={handleInitCustomKeyframes}
+                  selectedClip={selectedClip}
+                  brushColor={brushColor}
+                  onChangeBrushColor={setBrushColor}
+                  brushSize={brushSize}
+                  onChangeBrushSize={setBrushSize}
+                  onClearDrawing={() => setDrawingStrokes([])}
+                  hasDrawingStrokes={drawingStrokes.length > 0}
+                  onChangeTool={setActiveTool}
+                  mobile={true}
+                  onCloseMobile={() => {
+                    if (mobileSheet === 'brush') setActiveTool('select');
+                    setMobileSheet(null);
+                  }}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Sleek Touch-Friendly Bottom Timeline / Layers */}
+          <div className="shrink-0">
+            {activeApp === 'photo' ? (
+              <KromaLayersPanel
+                clips={visibleClips}
+                selectedClipId={selectedClipId}
+                onSelectClip={(id) => setSelectedClipId(id)}
+                onToggleHidden={handleToggleLayerHidden}
+                onReorderLayer={handleReorderLayer}
+                onDuplicateClip={handleDuplicateClip}
+                onDeleteClip={handleDeleteClip}
+                onUpdateTransform={handleUpdateTransform}
+                onAddImageFile={handleAddPhotoFiles}
+                onAddQuickLayer={handleAddQuickPhotoLayer}
+                onRemoveBackground={(id) =>
+                  handleRemoveBackground(id, {
+                    mode: 'smart',
+                    globalMatch: false,
+                    fillHoles: true,
+                  })
+                }
+                onRestoreBackground={handleRestoreBackground}
+                bgProcessingClipId={bgProcessingClipId}
+                bgProgress={bgProgress}
+                compact={true}
+              />
+            ) : (
+              <KromaTimeline
+                activeApp={activeApp}
+                clips={clips}
+                currentTime={currentTime}
+                duration={sequenceDuration}
+                isPlaying={isPlaying}
+                onSeek={setCurrentTime}
+                selectedClipId={selectedClipId}
+                onSelectClip={setSelectedClipId}
+                onSplitClip={handleSplitClip}
+                onDuplicateClip={handleDuplicateClip}
+                onDeleteClip={handleDeleteClip}
+                onSetClipSpeed={handleSetClipSpeed}
+                onMoveClip={handleMoveClip}
+                onTrimClip={handleTrimClip}
+                onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+                mobile={true}
+              />
+            )}
+          </div>
+
+          {/* Mobile Bottom Tool Dock (Every Desktop Feature) */}
+          <nav
+            className="min-h-[56px] bg-[#141414] border-t border-[#2E2E2E] flex items-center overflow-x-auto px-1 shrink-0 z-50"
+            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+          >
+            {(
+              [
+                { id: 'inspector', label: 'Edit', icon: <Sliders className="w-[18px] h-[18px]" /> },
+                { id: 'media', label: 'Media', icon: <ImageIcon className="w-[18px] h-[18px]" /> },
+                { id: 'elements', label: 'Elements', icon: <Shapes className="w-[18px] h-[18px]" /> },
+                { id: 'text', label: 'Text', icon: <Type className="w-[18px] h-[18px]" /> },
+                { id: 'luts', label: 'Filters', icon: <Film className="w-[18px] h-[18px]" /> },
+                { id: 'fx', label: 'Effects', icon: <Wand2 className="w-[18px] h-[18px]" /> },
+                ...(activeApp === 'photo'
+                  ? [{ id: 'layers', label: 'Layers', icon: <Layers className="w-[18px] h-[18px]" /> }]
+                  : [
+                      { id: 'animate', label: 'Animate', icon: <Play className="w-[18px] h-[18px]" /> },
+                      { id: 'audio', label: 'Audio', icon: <Music className="w-[18px] h-[18px]" /> },
+                    ]),
+                { id: 'brush', label: 'Draw', icon: <Brush className="w-[18px] h-[18px]" /> },
+              ] as { id: Exclude<MobileSheet, null>; label: string; icon: React.ReactNode }[]
+            ).map((item) => {
+              const isActive = mobileSheet === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (isActive) {
+                      if (item.id === 'brush') setActiveTool('select');
+                      setMobileSheet(null);
+                    } else {
+                      setActiveTool(item.id === 'brush' ? 'brush' : 'select');
+                      setMobileSheet(item.id);
+                    }
+                  }}
+                  className={`flex-1 min-w-[56px] flex flex-col items-center justify-center py-1.5 gap-1 text-[10px] font-medium transition-colors rounded-[4px] ${
+                    isActive ? 'text-[#378EF0] bg-[#1473E6]/10' : 'text-[#A0A0A0] active:text-white'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
       ) : (
         <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#141414] gap-[3px] pb-[3px]">
           <KromaHeader
@@ -1765,11 +1978,6 @@ export const KromaStudio: React.FC = () => {
             onUpdateTitle={setProjectTitle}
             aspectRatio={aspectRatio}
             onChangeAspectRatio={setAspectRatio}
-            deviceMode={deviceMode}
-            onChangeDeviceMode={(mode) => {
-              setDeviceMode(mode);
-              localStorage.setItem('kroma_device_mode', mode);
-            }}
             onUndo={handleUndo}
             onRedo={handleRedo}
             canUndo={historyIndex > 0}

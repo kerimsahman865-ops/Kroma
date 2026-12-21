@@ -50,6 +50,7 @@ interface KromaCanvasProps {
   onAddDrawingPoint: (x: number, y: number, isNewStroke: boolean) => void;
   activeTool: ActiveTool;
   onChangeTool: (tool: ActiveTool) => void;
+  mobile?: boolean;
 }
 
 export const KromaCanvas: React.FC<KromaCanvasProps> = ({
@@ -73,6 +74,7 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   onAddDrawingPoint,
   activeTool,
   onChangeTool,
+  mobile = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -689,20 +691,30 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#232323] border border-[#353535] min-w-0 min-h-0 select-none overflow-hidden">
-      {/* Docked Premiere Pro Program Monitor Tab Bar */}
-      <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
-        <div className="h-full px-2.5 flex items-center gap-1.5 border-b-2 border-[#1473E6] text-[11.5px] font-medium text-[#EBEBEB] bg-[#232323]">
-          <span>{isPhotoMode ? 'Canvas' : 'Program: Sequence 01'}</span>
-          <Menu className="w-3 h-3 text-[#7E7E7E] ml-1" />
+    <div
+      className={`flex-1 flex flex-col min-w-0 min-h-0 select-none overflow-hidden ${
+        mobile ? 'bg-[#111111]' : 'bg-[#232323] border border-[#353535]'
+      }`}
+    >
+      {/* Docked Premiere Pro Program Monitor Tab Bar (Desktop) */}
+      {!mobile && (
+        <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
+          <div className="h-full px-2.5 flex items-center gap-1.5 border-b-2 border-[#1473E6] text-[11.5px] font-medium text-[#EBEBEB] bg-[#232323]">
+            <span>{isPhotoMode ? 'Canvas' : 'Program: Sequence 01'}</span>
+            <Menu className="w-3 h-3 text-[#7E7E7E] ml-1" />
+          </div>
+          <span className="text-[10.5px] font-mono text-[#8A8A8A] tabular-nums pr-1">
+            {logicalWidth} × {logicalHeight}
+          </span>
         </div>
-        <span className="text-[10.5px] font-mono text-[#8A8A8A] tabular-nums pr-1">
-          {logicalWidth} × {logicalHeight}
-        </span>
-      </div>
+      )}
 
       {/* Preview Stage */}
-      <div className="flex-1 flex items-center justify-center p-7 min-h-0 overflow-hidden bg-[#161616]">
+      <div
+        className={`flex-1 flex items-center justify-center min-h-0 overflow-hidden ${
+          mobile ? 'p-3 bg-[#111111]' : 'p-7 bg-[#161616]'
+        }`}
+      >
         <div
           ref={stageRef}
           className={`relative border border-[#2E2E2E] flex items-center justify-center transition-transform duration-150 overflow-visible ${
@@ -912,16 +924,30 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
       </div>
 
       {/* Premiere Pro Transport & Monitor Controls Strip */}
-      <div className="h-[36px] bg-[#232323] border-t border-[#353535] px-3 flex items-center justify-between gap-3 shrink-0">
-        {/* Left: Blue Timecode Readout (classic Premiere) + Tools */}
-        <div className="flex items-center gap-2">
+      <div
+        className={`${
+          mobile
+            ? 'h-[42px] bg-[#171717] border-t border-[#2A2A2A] px-2.5'
+            : 'h-[36px] bg-[#232323] border-t border-[#353535] px-3'
+        } flex items-center justify-between gap-2 shrink-0`}
+      >
+        {/* Left: Blue Timecode Readout + Tools */}
+        <div className="flex items-center gap-1.5 min-w-0">
           {!isPhotoMode && (
-            <div className="font-mono text-[12px] font-medium tabular-nums text-[#378EF0] pr-2 border-r border-[#353535] hidden sm:block">
+            <div
+              className={`font-mono font-medium tabular-nums text-[#378EF0] ${
+                mobile
+                  ? 'text-[11px] whitespace-nowrap'
+                  : 'text-[12px] pr-2 border-r border-[#353535] hidden sm:block'
+              }`}
+            >
               {formatTimecode(currentTime)}
+              {mobile && <span className="text-[#6E6E6E]"> / {formatTimecode(duration)}</span>}
             </div>
           )}
 
-          <div className="flex items-center gap-0.5">
+          {!mobile && (
+            <div className="flex items-center gap-0.5">
             {tools.map((t) => {
               const isActive = activeTool === t.id;
               return (
@@ -939,7 +965,8 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
                 </button>
               );
             })}
-          </div>
+            </div>
+          )}
 
           <button
             onClick={() => {
@@ -1018,17 +1045,19 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
             </button>
           )}
 
-          <select
-            value={zoomLevel}
-            onChange={(e) => onChangeZoom(Number(e.target.value))}
-            className="bg-[#181818] border border-[#3E3E3E] text-[#D4D4D4] text-[10.5px] font-mono rounded-[2px] px-1.5 py-0.5 outline-none cursor-pointer"
-            title="Monitor zoom"
-          >
-            <option value={0.5}>50%</option>
-            <option value={0.75}>75%</option>
-            <option value={1}>Fit</option>
-            <option value={1.25}>125%</option>
-          </select>
+          {!mobile && (
+            <select
+              value={zoomLevel}
+              onChange={(e) => onChangeZoom(Number(e.target.value))}
+              className="bg-[#181818] border border-[#3E3E3E] text-[#D4D4D4] text-[10.5px] font-mono rounded-[2px] px-1.5 py-0.5 outline-none cursor-pointer"
+              title="Monitor zoom"
+            >
+              <option value={0.5}>50%</option>
+              <option value={0.75}>75%</option>
+              <option value={1}>Fit</option>
+              <option value={1.25}>125%</option>
+            </select>
+          )}
         </div>
       </div>
     </div>

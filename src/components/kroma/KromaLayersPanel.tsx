@@ -34,6 +34,8 @@ interface KromaLayersPanelProps {
   onRestoreBackground?: (clipId: string) => void;
   bgProcessingClipId?: string | null;
   bgProgress?: BgRemovalProgress | null;
+  compact?: boolean;
+  fullHeight?: boolean;
 }
 
 const BLEND_OPTIONS: { value: BlendMode; label: string }[] = [
@@ -68,6 +70,8 @@ export const KromaLayersPanel: React.FC<KromaLayersPanelProps> = ({
   onRestoreBackground,
   bgProcessingClipId,
   bgProgress,
+  compact = false,
+  fullHeight = false,
 }) => {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -82,7 +86,11 @@ export const KromaLayersPanel: React.FC<KromaLayersPanelProps> = ({
   const selectedLayer = layers.find((l) => l.id === selectedClipId) || null;
 
   return (
-    <div className="h-[208px] bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden">
+    <div
+      className={`${
+        fullHeight ? 'h-full' : compact ? 'h-[172px]' : 'h-[208px]'
+      } bg-[#232323] border border-[#353535] flex flex-col shrink-0 select-none overflow-hidden`}
+    >
       {/* Docked Panel Header */}
       <div className="h-[28px] bg-[#1C1C1C] border-b border-[#353535] px-2 flex items-center justify-between shrink-0">
         <div className="h-full px-2.5 flex items-center gap-1.5 border-b-2 border-[#1473E6] text-[11.5px] font-medium text-[#EBEBEB] bg-[#232323]">
