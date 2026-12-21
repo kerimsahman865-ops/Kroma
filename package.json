@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Kroma Studio — Video, Photo & Motion Workstation",
   "author": "Kroma Studio",
   "type": "module",
@@ -52,7 +52,8 @@
       "public/pwa-512x512.png"
     ],
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "win": {
       "target": "nsis",

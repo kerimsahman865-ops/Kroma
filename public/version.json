@@ -1,8 +1,8 @@
 {
-  "version": "2.2.0",
-  "title": "Kroma Studio 2.2",
-  "notes": "Visible app version badge, faster automatic update checks, Canva-style selection handles, non-destructive side cropping, 80+ Elements, right-click menu, and straight-edge logo cutout.",
-  "mandatory": true,
+  "version": "2.2.1",
+  "title": "Kroma Studio 2.2.1",
+  "notes": "Custom Microsoft Store tile icons and splash screen for Windows Start Menu and Store listings.",
+  "mandatory": false,
   "downloadUrl": "https://github.com/kerimsahman865-ops/Kroma/releases/latest/download/Kroma-Studio-Setup.zip",
   "webUrl": "https://kerimsahman865-ops.github.io/Kroma/"
 }
