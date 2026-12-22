@@ -460,13 +460,13 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
         </button>
 
         {selectedClip && !isEffectsMode && (
-          <div className="hidden sm:flex items-center gap-0.5 ml-2 pl-2 border-l border-[#383838]">
-            <FastForward className="w-3 h-3 text-[#8C8C8C] mr-1" />
+          <div className={`${mobile ? 'flex' : 'hidden sm:flex'} items-center gap-0.5 ml-1.5 pl-1.5 border-l border-[#383838] shrink-0`}>
+            <FastForward className="w-3 h-3 text-[#8C8C8C] mr-0.5 shrink-0" />
             {[0.5, 1, 1.5, 2].map((sp) => (
               <button
                 key={sp}
                 onClick={() => onSetClipSpeed(selectedClip.id, sp)}
-                className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono transition-colors cursor-pointer ${
+                className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono transition-colors cursor-pointer shrink-0 ${
                   selectedClip.speed === sp
                     ? 'bg-[#1473E6] text-white font-medium'
                     : 'text-[#9E9E9E] hover:text-white hover:bg-[#323232]'
@@ -479,7 +479,7 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
         )}
 
         {isEffectsMode && selectedClip && (
-          <div className="hidden sm:flex items-center gap-2 ml-2 pl-2 border-l border-[#383838] text-[10.5px] font-mono text-[#A8A8A8]">
+          <div className={`${mobile ? 'flex' : 'hidden sm:flex'} items-center gap-2 ml-1.5 pl-1.5 border-l border-[#383838] text-[10.5px] font-mono text-[#A8A8A8] shrink-0`}>
             <span>{selectedClip.keyframes?.length || 0} KF</span>
             <span className="text-[#66ADFF]">{selectedClip.easing || 'ease-in-out'}</span>
           </div>
@@ -690,6 +690,7 @@ export const KromaTimeline: React.FC<KromaTimelineProps> = ({
                                   <button
                                     key={kf.id}
                                     onMouseDown={(e) => e.stopPropagation()}
+                                    onTouchStart={(e) => e.stopPropagation()}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       onSelectClip(clip.id);

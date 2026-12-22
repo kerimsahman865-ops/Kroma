@@ -474,7 +474,11 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                             <div className="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/75 text-[9px] font-mono text-[#C6C6C6]">
                               {item.kind === 'video' ? <Video className="w-3 h-3" /> : item.kind.toUpperCase()}
                             </div>
-                            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                            <div
+                              className={`absolute inset-0 bg-black/55 transition-opacity flex items-center justify-center gap-1.5 ${
+                                mobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                              }`}
+                            >
                               {item.kind === 'audio' ? (
                                 <button
                                   type="button"
@@ -1062,16 +1066,41 @@ export const KromaAssetBin: React.FC<KromaAssetBinProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChangeTool('select');
-                    setActiveTab(null);
-                  }}
-                  className="w-full py-2 px-3 rounded-[2px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Done Drawing (Esc / V)
-                </button>
+                {mobile ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeTool('brush');
+                        onCloseMobile?.();
+                      }}
+                      className="py-2.5 px-3 rounded-[3px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Draw on Canvas
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeTool('select');
+                        onCloseMobile?.();
+                      }}
+                      className="py-2.5 px-3 rounded-[3px] bg-[#2C2C2C] border border-[#424242] text-[#EBEBEB] text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      Exit Brush
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangeTool('select');
+                      setActiveTab(null);
+                    }}
+                    className="w-full py-2 px-3 rounded-[2px] bg-[#1473E6] hover:bg-[#0D66D0] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Done Drawing (Esc / V)
+                  </button>
+                )}
 
                 {hasDrawingStrokes && (
                   <button

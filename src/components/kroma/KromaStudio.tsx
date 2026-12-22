@@ -106,11 +106,22 @@ type MobileSheet = RailTab | 'inspector' | 'layers' | null;
 export const KromaStudio: React.FC = () => {
   const [isMobileLayout, setIsMobileLayout] = useState<boolean>(detectMobileLayout);
   const [mobileSheet, setMobileSheet] = useState<MobileSheet>(null);
+  const [mobileToast, setMobileToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setMobileToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setMobileToast(null), 1900);
+  }, []);
 
   useEffect(() => {
     const handleResize = () => setIsMobileLayout(detectMobileLayout());
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   const [projectTitle, setProjectTitle] = useState('Untitled Project');
@@ -801,6 +812,10 @@ export const KromaStudio: React.FC = () => {
       return next;
     });
     setSelectedClipId(newId);
+    if (isMobileLayout) {
+      setMobileSheet(null);
+      showToast(`Added "${newClip.name}"`);
+    }
   };
 
   const handleSplitClip = (clipId: string, splitTime: number) => {
@@ -1087,16 +1102,25 @@ export const KromaStudio: React.FC = () => {
   const handleApplyLutToSelected = (lutId: string) => {
     const targetId = getTargetClipId();
     const lut = FILM_LUTS.find((l) => l.id === lutId);
-    if (!lut || !targetId) return;
+    if (!lut) return;
+    if (!targetId) {
+      if (isMobileLayout) showToast('Import media first');
+      return;
+    }
     handleUpdateColorGrade(targetId, lut.settings);
     setSelectedClipId(targetId);
+    if (isMobileLayout) showToast(`Filter: ${lut.name}`);
   };
 
   const handleApplyFxToSelected = (settings: Partial<ColorGrading>) => {
     const targetId = getTargetClipId();
-    if (!targetId) return;
+    if (!targetId) {
+      if (isMobileLayout) showToast('Import media first');
+      return;
+    }
     handleUpdateColorGrade(targetId, settings);
     setSelectedClipId(targetId);
+    if (isMobileLayout) showToast('Effect applied');
   };
 
   const handleAddKeyframeAtPlayhead = (clipId: string) => {
@@ -1270,8 +1294,12 @@ export const KromaStudio: React.FC = () => {
 
   const handleApplyAnimationPreset = (preset: AnimationPresetItem) => {
     const targetId = getTargetClipId();
-    if (!targetId) return;
+    if (!targetId) {
+      if (isMobileLayout) showToast('Import media first');
+      return;
+    }
     setSelectedClipId(targetId);
+    if (isMobileLayout) showToast(`Motion: ${preset.name}`);
 
     setClips((prev) => {
       const next = prev.map((clip) => {
@@ -1316,8 +1344,12 @@ export const KromaStudio: React.FC = () => {
 
   const handleApplyCustomAnimation = (preset: CustomAnimationPreset) => {
     const targetId = getTargetClipId();
-    if (!targetId) return;
+    if (!targetId) {
+      if (isMobileLayout) showToast('Import media first');
+      return;
+    }
     setSelectedClipId(targetId);
+    if (isMobileLayout) showToast(`Motion: ${preset.name}`);
 
     setClips((prev) => {
       const next = prev.map((clip) => {
@@ -1390,10 +1422,16 @@ export const KromaStudio: React.FC = () => {
 
   const handleInitCustomKeyframes = () => {
     const targetId = getTargetClipId();
-    if (!targetId) return;
+    if (!targetId) {
+      if (isMobileLayout) showToast('Import media first');
+      return;
+    }
     setSelectedClipId(targetId);
     setShowInspector(true);
     setRequestedInspectorTab('animate');
+    if (isMobileLayout) {
+      setMobileSheet('inspector');
+    }
 
     const target = clips.find((c) => c.id === targetId);
     if (target && (!target.keyframes || target.keyframes.length === 0)) {
@@ -1631,7 +1669,7 @@ export const KromaStudio: React.FC = () => {
   }
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[#141414] text-[#EBEBEB] overflow-hidden select-none font-sans">
+    <div className="w-screen h-[100dvh] flex flex-col bg-[#141414] text-[#EBEBEB] overflow-hidden select-none font-sans">
       <KromaUpdateModal />
       <KromaCommandPalette
         isOpen={isCommandPaletteOpen}
@@ -1706,8 +1744,14 @@ export const KromaStudio: React.FC = () => {
           onRestoreBg={handleRestoreBackground}
           onTouchUpBg={(id) => setTouchUpClipId(id)}
           onAddText={() => handleAddQuickPhotoLayer('text')}
-          onOpenElements={() => setRequestedRailTab('elements')}
-          onImportImage={() => setRequestedRailTab('media')}
+          onOpenElements={() => {
+            if (isMobileLayout) setMobileSheet('elements');
+            else setRequestedRailTab('elements');
+          }}
+          onImportImage={() => {
+            if (isMobileLayout) setMobileSheet('media');
+            else setRequestedRailTab('media');
+          }}
           onDeselect={() => setSelectedClipId(null)}
         />
       )}
@@ -1782,6 +1826,38 @@ export const KromaStudio: React.FC = () => {
             mobile={true}
           />
 
+          {/* Floating Brush Active pill when drawing directly on mobile canvas */}
+          {activeTool === 'brush' && !mobileSheet && (
+            <div className="absolute top-[52px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#181818]/95 border border-[#1473E6] shadow-lg text-[11px] text-white">
+              <span
+                className="w-2.5 h-2.5 rounded-full border border-white/60"
+                style={{ backgroundColor: brushColor }}
+              />
+              <span>Draw with finger</span>
+              <button
+                type="button"
+                onClick={() => setMobileSheet('brush')}
+                className="px-2 py-0.5 rounded-full bg-[#2C2C2C] text-[10.5px] font-medium text-[#EBEBEB]"
+              >
+                Size
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTool('select')}
+                className="px-2 py-0.5 rounded-full bg-[#1473E6] text-[10.5px] font-semibold text-white"
+              >
+                Done
+              </button>
+            </div>
+          )}
+
+          {/* Crisp feedback toast for mobile actions */}
+          {mobileToast && (
+            <div className="absolute top-[52px] left-1/2 -translate-x-1/2 z-[70] pointer-events-none px-3 py-1.5 rounded-full bg-[#1F1F1F]/95 border border-[#3E3E3E] shadow-xl text-[11.5px] font-medium text-white whitespace-nowrap">
+              {mobileToast}
+            </div>
+          )}
+
           {/* Full-Featured Slide-Up Sheet (ALL Desktop Tools & Inspector) */}
           {mobileSheet && (
             <div className="absolute left-0 right-0 bottom-[56px] h-[52dvh] max-h-[460px] bg-[#1C1C1C] border-t border-[#3E3E3E] shadow-[0_-12px_32px_rgba(0,0,0,0.65)] z-40 flex flex-col overflow-hidden">
@@ -1842,6 +1918,7 @@ export const KromaStudio: React.FC = () => {
                   bgProcessingClipId={bgProcessingClipId}
                   bgProgress={bgProgress}
                   fullHeight={true}
+                  onCloseMobile={() => setMobileSheet(null)}
                 />
               ) : (
                 <KromaAssetBin
@@ -1862,14 +1939,14 @@ export const KromaStudio: React.FC = () => {
                   onChangeBrushColor={setBrushColor}
                   brushSize={brushSize}
                   onChangeBrushSize={setBrushSize}
-                  onClearDrawing={() => setDrawingStrokes([])}
+                  onClearDrawing={() => {
+                    setDrawingStrokes([]);
+                    showToast('Drawings cleared');
+                  }}
                   hasDrawingStrokes={drawingStrokes.length > 0}
                   onChangeTool={setActiveTool}
                   mobile={true}
-                  onCloseMobile={() => {
-                    if (mobileSheet === 'brush') setActiveTool('select');
-                    setMobileSheet(null);
-                  }}
+                  onCloseMobile={() => setMobileSheet(null)}
                 />
               )}
             </div>
@@ -1925,7 +2002,7 @@ export const KromaStudio: React.FC = () => {
 
           {/* Mobile Bottom Tool Dock (Every Desktop Feature) */}
           <nav
-            className="min-h-[56px] bg-[#141414] border-t border-[#2E2E2E] flex items-center overflow-x-auto px-1 shrink-0 z-50"
+            className="min-h-[56px] bg-[#141414] border-t border-[#2E2E2E] flex items-center overflow-x-auto px-1 shrink-0 z-30"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
             {(
@@ -1945,16 +2022,25 @@ export const KromaStudio: React.FC = () => {
                 { id: 'brush', label: 'Draw', icon: <Brush className="w-[18px] h-[18px]" /> },
               ] as { id: Exclude<MobileSheet, null>; label: string; icon: React.ReactNode }[]
             ).map((item) => {
-              const isActive = mobileSheet === item.id;
+              const isActive = mobileSheet === item.id || (item.id === 'brush' && activeTool === 'brush');
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    if (isActive) {
-                      if (item.id === 'brush') setActiveTool('select');
+                    if (mobileSheet === item.id) {
                       setMobileSheet(null);
                     } else {
+                      if (
+                        (item.id === 'inspector' ||
+                          item.id === 'luts' ||
+                          item.id === 'fx' ||
+                          item.id === 'animate') &&
+                        !selectedClipId
+                      ) {
+                        const targetId = getTargetClipId();
+                        if (targetId) setSelectedClipId(targetId);
+                      }
                       setActiveTool(item.id === 'brush' ? 'brush' : 'select');
                       setMobileSheet(item.id);
                     }

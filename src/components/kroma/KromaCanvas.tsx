@@ -140,17 +140,20 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     });
   }, [drawCurrentFrame]);
 
-  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const getCanvasCoordsFromClient = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     const scaleX = logicalWidth / rect.width;
     const scaleY = logicalHeight / rect.height;
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
     };
   };
+
+  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) =>
+    getCanvasCoordsFromClient(e.clientX, e.clientY);
 
   const selectedClip = clips.find((c) => c.id === selectedClipId) || null;
 
@@ -274,11 +277,10 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     [clips, isPhotoMode, currentTime, logicalWidth, logicalHeight, getClipBounds]
   );
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (e.button === 2) return;
-    const coords = getCanvasCoords(e);
+  const beginCanvasPointer = (clientX: number, clientY: number) => {
+    const coords = getCanvasCoordsFromClient(clientX, clientY);
     setIsDragging(true);
-    lastMousePos.current = { x: e.clientX, y: e.clientY };
+    lastMousePos.current = { x: clientX, y: clientY };
 
     if (activeTool === 'brush') {
       dragClipIdRef.current = null;
@@ -289,6 +291,45 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     const hit = hitTestClip(coords.x, coords.y);
     onSelectClip(hit ? hit.id : null);
     dragClipIdRef.current = hit ? hit.id : null;
+  };
+
+  const moveCanvasPointer = (clientX: number, clientY: number) => {
+    if (!isDragging || isResizing || isRotating) return;
+    const coords = getCanvasCoordsFromClient(clientX, clientY);
+
+    if (activeTool === 'brush') {
+      onAddDrawingPoint(coords.x, coords.y, false);
+    } else if (
+      (activeTool === 'transform' || activeTool === 'select') &&
+      lastMousePos.current
+    ) {
+      const targetId = dragClipIdRef.current || selectedClip?.id;
+      const targetClip = targetId ? clips.find((c) => c.id === targetId) : null;
+      if (!targetClip) return;
+      const deltaX =
+        (clientX - lastMousePos.current.x) *
+        (logicalWidth / (canvasRef.current?.clientWidth || 1));
+      const deltaY =
+        (clientY - lastMousePos.current.y) *
+        (logicalHeight / (canvasRef.current?.clientHeight || 1));
+      const nextX = targetClip.transform.x + deltaX;
+      const nextY = targetClip.transform.y + deltaY;
+      setSnapGuideX(Math.abs(nextX) < 16);
+      setSnapGuideY(Math.abs(nextY) < 16);
+      onUpdateClipTransform(targetClip.id, deltaX, deltaY);
+      lastMousePos.current = { x: clientX, y: clientY };
+    }
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) return;
+    beginCanvasPointer(e.clientX, e.clientY);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    beginCanvasPointer(touch.clientX, touch.clientY);
   };
 
   const handleContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -302,31 +343,16 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDragging || isResizing || isRotating) return;
-    const coords = getCanvasCoords(e);
+    moveCanvasPointer(e.clientX, e.clientY);
+  };
 
-    if (activeTool === 'brush') {
-      onAddDrawingPoint(coords.x, coords.y, false);
-    } else if (
-      (activeTool === 'transform' || activeTool === 'select') &&
-      lastMousePos.current
-    ) {
-      const targetId = dragClipIdRef.current || selectedClip?.id;
-      const targetClip = targetId ? clips.find((c) => c.id === targetId) : null;
-      if (!targetClip) return;
-      const deltaX =
-        (e.clientX - lastMousePos.current.x) *
-        (logicalWidth / (canvasRef.current?.clientWidth || 1));
-      const deltaY =
-        (e.clientY - lastMousePos.current.y) *
-        (logicalHeight / (canvasRef.current?.clientHeight || 1));
-      const nextX = targetClip.transform.x + deltaX;
-      const nextY = targetClip.transform.y + deltaY;
-      setSnapGuideX(Math.abs(nextX) < 16);
-      setSnapGuideY(Math.abs(nextY) < 16);
-      onUpdateClipTransform(targetClip.id, deltaX, deltaY);
-      lastMousePos.current = { x: e.clientX, y: e.clientY };
+  const handleTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length !== 1) return;
+    if (isDragging && (activeTool === 'brush' || dragClipIdRef.current)) {
+      e.preventDefault();
     }
+    const touch = e.touches[0];
+    moveCanvasPointer(touch.clientX, touch.clientY);
   };
 
   const handleMouseUp = () => {
@@ -447,56 +473,91 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
     };
   }
 
-  const startCornerResize = (e: React.MouseEvent) => {
+  const getEventClientPoint = (
+    e: React.MouseEvent | React.TouchEvent
+  ): { x: number; y: number } | null => {
+    if ('touches' in e) {
+      const t = e.touches[0] || e.changedTouches[0];
+      return t ? { x: t.clientX, y: t.clientY } : null;
+    }
+    return { x: e.clientX, y: e.clientY };
+  };
+
+  const attachDragListeners = (
+    onMove: (clientX: number, clientY: number, shiftKey: boolean) => void,
+    onEnd: () => void
+  ) => {
+    const onWinMouseMove = (moveEvt: MouseEvent) =>
+      onMove(moveEvt.clientX, moveEvt.clientY, moveEvt.shiftKey);
+    const onWinTouchMove = (touchEvt: TouchEvent) => {
+      if (touchEvt.touches.length === 0) return;
+      touchEvt.preventDefault();
+      onMove(touchEvt.touches[0].clientX, touchEvt.touches[0].clientY, false);
+    };
+    const cleanup = () => {
+      onEnd();
+      window.removeEventListener('mousemove', onWinMouseMove);
+      window.removeEventListener('mouseup', cleanup);
+      window.removeEventListener('touchmove', onWinTouchMove);
+      window.removeEventListener('touchend', cleanup);
+      window.removeEventListener('touchcancel', cleanup);
+    };
+    window.addEventListener('mousemove', onWinMouseMove);
+    window.addEventListener('mouseup', cleanup);
+    window.addEventListener('touchmove', onWinTouchMove, { passive: false });
+    window.addEventListener('touchend', cleanup);
+    window.addEventListener('touchcancel', cleanup);
+  };
+
+  const startCornerResize = (e: React.MouseEvent | React.TouchEvent) => {
     e.stopPropagation();
-    e.preventDefault();
-    if (!selectedClip || !overlayBox || !stageRef.current) return;
+    if (!('touches' in e)) e.preventDefault();
+    const pt = getEventClientPoint(e);
+    if (!pt || !selectedClip || !overlayBox || !stageRef.current) return;
 
     const rect = stageRef.current.getBoundingClientRect();
     const centerClientX = rect.left + overlayBox.centerNormX * rect.width;
     const centerClientY = rect.top + overlayBox.centerNormY * rect.height;
     const startDist = Math.max(
       12,
-      Math.hypot(e.clientX - centerClientX, e.clientY - centerClientY)
+      Math.hypot(pt.x - centerClientX, pt.y - centerClientY)
     );
     const startScale = selectedClip.transform.scale || 1;
     const targetClipId = selectedClip.id;
 
     setIsResizing(true);
 
-    const onWinMouseMove = (moveEvt: MouseEvent) => {
-      const distNow = Math.max(
-        8,
-        Math.hypot(moveEvt.clientX - centerClientX, moveEvt.clientY - centerClientY)
-      );
-      const nextScale = Math.max(
-        0.1,
-        Math.min(4.0, Number((startScale * (distNow / startDist)).toFixed(2)))
-      );
-      onUpdateTransform(targetClipId, { scale: nextScale });
-    };
-
-    const onWinMouseUp = () => {
-      setIsResizing(false);
-      window.removeEventListener('mousemove', onWinMouseMove);
-      window.removeEventListener('mouseup', onWinMouseUp);
-    };
-
-    window.addEventListener('mousemove', onWinMouseMove);
-    window.addEventListener('mouseup', onWinMouseUp);
+    attachDragListeners(
+      (clientX, clientY) => {
+        const distNow = Math.max(
+          8,
+          Math.hypot(clientX - centerClientX, clientY - centerClientY)
+        );
+        const nextScale = Math.max(
+          0.1,
+          Math.min(4.0, Number((startScale * (distNow / startDist)).toFixed(2)))
+        );
+        onUpdateTransform(targetClipId, { scale: nextScale });
+      },
+      () => setIsResizing(false)
+    );
   };
 
-  const startSideResize = (e: React.MouseEvent, edge: 'left' | 'right' | 'top' | 'bottom') => {
+  const startSideResize = (
+    e: React.MouseEvent | React.TouchEvent,
+    edge: 'left' | 'right' | 'top' | 'bottom'
+  ) => {
     e.stopPropagation();
-    e.preventDefault();
-    if (!selectedClip || !overlayBox || !stageRef.current) return;
+    if (!('touches' in e)) e.preventDefault();
+    const pt = getEventClientPoint(e);
+    if (!pt || !selectedClip || !overlayBox || !stageRef.current) return;
 
     const targetClipId = selectedClip.id;
     const rect = stageRef.current.getBoundingClientRect();
     const pxToLogicalX = logicalWidth / Math.max(1, rect.width);
     const pxToLogicalY = logicalHeight / Math.max(1, rect.height);
-    const startX = e.clientX;
-    const startY = e.clientY;
+    const startX = pt.x;
+    const startY = pt.y;
     const rotRad = ((selectedClip.transform.rotation || 0) * Math.PI) / 180;
     const cos = Math.cos(-rotRad);
     const sin = Math.sin(-rotRad);
@@ -508,39 +569,33 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
       const startW = selectedClip.shapeConfig.width;
       const startH = selectedClip.shapeConfig.height;
 
-      const onWinMouseMove = (moveEvt: MouseEvent) => {
-        const dx = (moveEvt.clientX - startX) * pxToLogicalX;
-        const dy = (moveEvt.clientY - startY) * pxToLogicalY;
-        const localDx = (dx * cos - dy * sin) / scale;
-        const localDy = (dx * sin + dy * cos) / scale;
+      attachDragListeners(
+        (clientX, clientY) => {
+          const dx = (clientX - startX) * pxToLogicalX;
+          const dy = (clientY - startY) * pxToLogicalY;
+          const localDx = (dx * cos - dy * sin) / scale;
+          const localDy = (dx * sin + dy * cos) / scale;
 
-        if (edge === 'right') {
-          onUpdateShapeConfig(targetClipId, {
-            width: Math.max(40, Math.min(2400, Math.round(startW + localDx * 2))),
-          });
-        } else if (edge === 'left') {
-          onUpdateShapeConfig(targetClipId, {
-            width: Math.max(40, Math.min(2400, Math.round(startW - localDx * 2))),
-          });
-        } else if (edge === 'bottom') {
-          onUpdateShapeConfig(targetClipId, {
-            height: Math.max(20, Math.min(2400, Math.round(startH + localDy * 2))),
-          });
-        } else if (edge === 'top') {
-          onUpdateShapeConfig(targetClipId, {
-            height: Math.max(20, Math.min(2400, Math.round(startH - localDy * 2))),
-          });
-        }
-      };
-
-      const onWinMouseUp = () => {
-        setIsResizing(false);
-        window.removeEventListener('mousemove', onWinMouseMove);
-        window.removeEventListener('mouseup', onWinMouseUp);
-      };
-
-      window.addEventListener('mousemove', onWinMouseMove);
-      window.addEventListener('mouseup', onWinMouseUp);
+          if (edge === 'right') {
+            onUpdateShapeConfig(targetClipId, {
+              width: Math.max(40, Math.min(2400, Math.round(startW + localDx * 2))),
+            });
+          } else if (edge === 'left') {
+            onUpdateShapeConfig(targetClipId, {
+              width: Math.max(40, Math.min(2400, Math.round(startW - localDx * 2))),
+            });
+          } else if (edge === 'bottom') {
+            onUpdateShapeConfig(targetClipId, {
+              height: Math.max(20, Math.min(2400, Math.round(startH + localDy * 2))),
+            });
+          } else if (edge === 'top') {
+            onUpdateShapeConfig(targetClipId, {
+              height: Math.max(20, Math.min(2400, Math.round(startH - localDy * 2))),
+            });
+          }
+        },
+        () => setIsResizing(false)
+      );
       return;
     }
 
@@ -555,139 +610,118 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
       const flipSignY = selectedClip.transform.flipY ? -1 : 1;
       const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-      const onWinMouseMove = (moveEvt: MouseEvent) => {
-        const dx = (moveEvt.clientX - startX) * pxToLogicalX;
-        const dy = (moveEvt.clientY - startY) * pxToLogicalY;
-        const localDx = ((dx * cos - dy * sin) / scale) * flipSignX;
-        const localDy = ((dx * sin + dy * cos) / scale) * flipSignY;
+      attachDragListeners(
+        (clientX, clientY) => {
+          const dx = (clientX - startX) * pxToLogicalX;
+          const dy = (clientY - startY) * pxToLogicalY;
+          const localDx = ((dx * cos - dy * sin) / scale) * flipSignX;
+          const localDy = ((dx * sin + dy * cos) / scale) * flipSignY;
 
-        if (edge === 'bottom') {
-          const nextB = clamp(startBottom - localDy / Math.max(1, baseH), 0, 0.9 - startTop);
-          onUpdateTransform(targetClipId, { cropBottom: Number(nextB.toFixed(4)) });
-        } else if (edge === 'top') {
-          const nextT = clamp(startTop + localDy / Math.max(1, baseH), 0, 0.9 - startBottom);
-          onUpdateTransform(targetClipId, { cropTop: Number(nextT.toFixed(4)) });
-        } else if (edge === 'right') {
-          const nextR = clamp(startRight - localDx / Math.max(1, baseW), 0, 0.9 - startLeft);
-          onUpdateTransform(targetClipId, { cropRight: Number(nextR.toFixed(4)) });
-        } else if (edge === 'left') {
-          const nextL = clamp(startLeft + localDx / Math.max(1, baseW), 0, 0.9 - startRight);
-          onUpdateTransform(targetClipId, { cropLeft: Number(nextL.toFixed(4)) });
-        }
-      };
-
-      const onWinMouseUp = () => {
-        setIsResizing(false);
-        window.removeEventListener('mousemove', onWinMouseMove);
-        window.removeEventListener('mouseup', onWinMouseUp);
-      };
-
-      window.addEventListener('mousemove', onWinMouseMove);
-      window.addEventListener('mouseup', onWinMouseUp);
+          if (edge === 'bottom') {
+            const nextB = clamp(startBottom - localDy / Math.max(1, baseH), 0, 0.9 - startTop);
+            onUpdateTransform(targetClipId, { cropBottom: Number(nextB.toFixed(4)) });
+          } else if (edge === 'top') {
+            const nextT = clamp(startTop + localDy / Math.max(1, baseH), 0, 0.9 - startBottom);
+            onUpdateTransform(targetClipId, { cropTop: Number(nextT.toFixed(4)) });
+          } else if (edge === 'right') {
+            const nextR = clamp(startRight - localDx / Math.max(1, baseW), 0, 0.9 - startLeft);
+            onUpdateTransform(targetClipId, { cropRight: Number(nextR.toFixed(4)) });
+          } else if (edge === 'left') {
+            const nextL = clamp(startLeft + localDx / Math.max(1, baseW), 0, 0.9 - startRight);
+            onUpdateTransform(targetClipId, { cropLeft: Number(nextL.toFixed(4)) });
+          }
+        },
+        () => setIsResizing(false)
+      );
       return;
     }
 
     // For text layers: smoothly scale proportionally
     const centerClientX = rect.left + overlayBox.centerNormX * rect.width;
     const centerClientY = rect.top + overlayBox.centerNormY * rect.height;
-    const startDist = Math.max(12, Math.hypot(e.clientX - centerClientX, e.clientY - centerClientY));
+    const startDist = Math.max(12, Math.hypot(pt.x - centerClientX, pt.y - centerClientY));
     const startScale = selectedClip.transform.scale || 1;
 
-    const onWinMouseMove = (moveEvt: MouseEvent) => {
-      const distNow = Math.max(8, Math.hypot(moveEvt.clientX - centerClientX, moveEvt.clientY - centerClientY));
-      const nextScale = Math.max(0.1, Math.min(4.0, Number((startScale * (distNow / startDist)).toFixed(2))));
-      onUpdateTransform(targetClipId, { scale: nextScale });
-    };
-
-    const onWinMouseUp = () => {
-      setIsResizing(false);
-      window.removeEventListener('mousemove', onWinMouseMove);
-      window.removeEventListener('mouseup', onWinMouseUp);
-    };
-
-    window.addEventListener('mousemove', onWinMouseMove);
-    window.addEventListener('mouseup', onWinMouseUp);
+    attachDragListeners(
+      (clientX, clientY) => {
+        const distNow = Math.max(8, Math.hypot(clientX - centerClientX, clientY - centerClientY));
+        const nextScale = Math.max(0.1, Math.min(4.0, Number((startScale * (distNow / startDist)).toFixed(2))));
+        onUpdateTransform(targetClipId, { scale: nextScale });
+      },
+      () => setIsResizing(false)
+    );
   };
 
-  const startMoveFromHandle = (e: React.MouseEvent) => {
+  const startMoveFromHandle = (e: React.MouseEvent | React.TouchEvent) => {
     e.stopPropagation();
-    e.preventDefault();
-    if (!selectedClip || !stageRef.current) return;
+    if (!('touches' in e)) e.preventDefault();
+    const pt = getEventClientPoint(e);
+    if (!pt || !selectedClip || !stageRef.current) return;
 
     const targetClipId = selectedClip.id;
-    let prevX = e.clientX;
-    let prevY = e.clientY;
+    let prevX = pt.x;
+    let prevY = pt.y;
     let curX = selectedClip.transform.x;
     let curY = selectedClip.transform.y;
     setIsDragging(true);
 
-    const onWinMouseMove = (moveEvt: MouseEvent) => {
-      const rect = stageRef.current?.getBoundingClientRect();
-      const dx = (moveEvt.clientX - prevX) * (logicalWidth / Math.max(1, rect?.width || 1));
-      const dy = (moveEvt.clientY - prevY) * (logicalHeight / Math.max(1, rect?.height || 1));
-      prevX = moveEvt.clientX;
-      prevY = moveEvt.clientY;
-      curX += dx;
-      curY += dy;
-      setSnapGuideX(Math.abs(curX) < 16);
-      setSnapGuideY(Math.abs(curY) < 16);
-      onUpdateClipTransform(targetClipId, dx, dy);
-    };
-
-    const onWinMouseUp = () => {
-      setIsDragging(false);
-      setSnapGuideX(false);
-      setSnapGuideY(false);
-      window.removeEventListener('mousemove', onWinMouseMove);
-      window.removeEventListener('mouseup', onWinMouseUp);
-    };
-
-    window.addEventListener('mousemove', onWinMouseMove);
-    window.addEventListener('mouseup', onWinMouseUp);
+    attachDragListeners(
+      (clientX, clientY) => {
+        const rect = stageRef.current?.getBoundingClientRect();
+        const dx = (clientX - prevX) * (logicalWidth / Math.max(1, rect?.width || 1));
+        const dy = (clientY - prevY) * (logicalHeight / Math.max(1, rect?.height || 1));
+        prevX = clientX;
+        prevY = clientY;
+        curX += dx;
+        curY += dy;
+        setSnapGuideX(Math.abs(curX) < 16);
+        setSnapGuideY(Math.abs(curY) < 16);
+        onUpdateClipTransform(targetClipId, dx, dy);
+      },
+      () => {
+        setIsDragging(false);
+        setSnapGuideX(false);
+        setSnapGuideY(false);
+      }
+    );
   };
 
-  const startRotate = (e: React.MouseEvent) => {
+  const startRotate = (e: React.MouseEvent | React.TouchEvent) => {
     e.stopPropagation();
-    e.preventDefault();
-    if (!selectedClip || !overlayBox || !stageRef.current) return;
+    if (!('touches' in e)) e.preventDefault();
+    const pt = getEventClientPoint(e);
+    if (!pt || !selectedClip || !overlayBox || !stageRef.current) return;
 
     const rect = stageRef.current.getBoundingClientRect();
     const centerClientX = rect.left + overlayBox.centerNormX * rect.width;
     const centerClientY = rect.top + overlayBox.centerNormY * rect.height;
-    const startAngle = Math.atan2(e.clientY - centerClientY, e.clientX - centerClientX);
+    const startAngle = Math.atan2(pt.y - centerClientY, pt.x - centerClientX);
     const startRotation = selectedClip.transform.rotation || 0;
     const targetClipId = selectedClip.id;
 
     setIsRotating(true);
 
-    const onWinMouseMove = (moveEvt: MouseEvent) => {
-      const curAngle = Math.atan2(moveEvt.clientY - centerClientY, moveEvt.clientX - centerClientX);
-      const deltaDeg = ((curAngle - startAngle) * 180) / Math.PI;
-      let nextRot = Math.round(startRotation + deltaDeg);
-      if (moveEvt.shiftKey) {
-        nextRot = Math.round(nextRot / 15) * 15;
-      } else {
-        for (const snap of [-180, -90, 0, 90, 180]) {
-          if (Math.abs(nextRot - snap) <= 3) {
-            nextRot = snap;
-            break;
+    attachDragListeners(
+      (clientX, clientY, shiftKey) => {
+        const curAngle = Math.atan2(clientY - centerClientY, clientX - centerClientX);
+        const deltaDeg = ((curAngle - startAngle) * 180) / Math.PI;
+        let nextRot = Math.round(startRotation + deltaDeg);
+        if (shiftKey) {
+          nextRot = Math.round(nextRot / 15) * 15;
+        } else {
+          for (const snap of [-180, -90, 0, 90, 180]) {
+            if (Math.abs(nextRot - snap) <= 3) {
+              nextRot = snap;
+              break;
+            }
           }
         }
-      }
-      // Normalize angle into [-180, 180]
-      while (nextRot > 180) nextRot -= 360;
-      while (nextRot < -180) nextRot += 360;
-      onUpdateTransform(targetClipId, { rotation: nextRot });
-    };
-
-    const onWinMouseUp = () => {
-      setIsRotating(false);
-      window.removeEventListener('mousemove', onWinMouseMove);
-      window.removeEventListener('mouseup', onWinMouseUp);
-    };
-
-    window.addEventListener('mousemove', onWinMouseMove);
-    window.addEventListener('mouseup', onWinMouseUp);
+        while (nextRot > 180) nextRot -= 360;
+        while (nextRot < -180) nextRot += 360;
+        onUpdateTransform(targetClipId, { rotation: nextRot });
+      },
+      () => setIsRotating(false)
+    );
   };
 
   return (
@@ -741,8 +775,12 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseUp}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleMouseUp}
+            onTouchCancel={handleMouseUp}
             onContextMenu={handleContextMenu}
-            className={`w-full h-full object-contain ${
+            className={`w-full h-full object-contain touch-none ${
               activeTool === 'brush'
                 ? 'cursor-crosshair'
                 : activeTool === 'transform'
@@ -803,32 +841,52 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
               <button
                 type="button"
                 onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-[13px] h-[13px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nwse-resize transition-transform hover:scale-110 ${
-                  overlayBox.isNearFullFrame ? '-top-[5px] -left-[5px]' : '-top-[6.5px] -left-[6.5px]'
+                onTouchStart={startCornerResize}
+                className={`pointer-events-auto touch-none absolute rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nwse-resize transition-transform hover:scale-110 ${
+                  mobile ? 'w-[18px] h-[18px]' : 'w-[13px] h-[13px]'
+                } ${
+                  overlayBox.isNearFullFrame
+                    ? mobile ? '-top-[6px] -left-[6px]' : '-top-[5px] -left-[5px]'
+                    : mobile ? '-top-[9px] -left-[9px]' : '-top-[6.5px] -left-[6.5px]'
                 }`}
                 title="Drag corner to resize"
               />
               <button
                 type="button"
                 onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-[13px] h-[13px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nesw-resize transition-transform hover:scale-110 ${
-                  overlayBox.isNearFullFrame ? '-top-[5px] -right-[5px]' : '-top-[6.5px] -right-[6.5px]'
+                onTouchStart={startCornerResize}
+                className={`pointer-events-auto touch-none absolute rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nesw-resize transition-transform hover:scale-110 ${
+                  mobile ? 'w-[18px] h-[18px]' : 'w-[13px] h-[13px]'
+                } ${
+                  overlayBox.isNearFullFrame
+                    ? mobile ? '-top-[6px] -right-[6px]' : '-top-[5px] -right-[5px]'
+                    : mobile ? '-top-[9px] -right-[9px]' : '-top-[6.5px] -right-[6.5px]'
                 }`}
                 title="Drag corner to resize"
               />
               <button
                 type="button"
                 onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-[13px] h-[13px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nesw-resize transition-transform hover:scale-110 ${
-                  overlayBox.isNearFullFrame ? '-bottom-[5px] -left-[5px]' : '-bottom-[6.5px] -left-[6.5px]'
+                onTouchStart={startCornerResize}
+                className={`pointer-events-auto touch-none absolute rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nesw-resize transition-transform hover:scale-110 ${
+                  mobile ? 'w-[18px] h-[18px]' : 'w-[13px] h-[13px]'
+                } ${
+                  overlayBox.isNearFullFrame
+                    ? mobile ? '-bottom-[6px] -left-[6px]' : '-bottom-[5px] -left-[5px]'
+                    : mobile ? '-bottom-[9px] -left-[9px]' : '-bottom-[6.5px] -left-[6.5px]'
                 }`}
                 title="Drag corner to resize"
               />
               <button
                 type="button"
                 onMouseDown={startCornerResize}
-                className={`pointer-events-auto absolute w-[13px] h-[13px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nwse-resize transition-transform hover:scale-110 ${
-                  overlayBox.isNearFullFrame ? '-bottom-[5px] -right-[5px]' : '-bottom-[6.5px] -right-[6.5px]'
+                onTouchStart={startCornerResize}
+                className={`pointer-events-auto touch-none absolute rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_4px_rgba(0,0,0,0.45)] hover:ring-2 hover:ring-[#8B3DFF] hover:border-[#8B3DFF] cursor-nwse-resize transition-transform hover:scale-110 ${
+                  mobile ? 'w-[18px] h-[18px]' : 'w-[13px] h-[13px]'
+                } ${
+                  overlayBox.isNearFullFrame
+                    ? mobile ? '-bottom-[6px] -right-[6px]' : '-bottom-[5px] -right-[5px]'
+                    : mobile ? '-bottom-[9px] -right-[9px]' : '-bottom-[6.5px] -right-[6.5px]'
                 }`}
                 title="Drag corner to resize"
               />
@@ -838,32 +896,44 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
                 <button
                   type="button"
                   onMouseDown={(e) => startSideResize(e, 'top')}
-                  className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 w-[22px] h-[7px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ns-resize transition-colors ${
-                    overlayBox.isNearFullFrame ? 'top-[2px]' : '-top-[4px]'
+                  onTouchStart={(e) => startSideResize(e, 'top')}
+                  className={`pointer-events-auto touch-none absolute left-1/2 -translate-x-1/2 rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ns-resize transition-colors ${
+                    mobile ? 'w-[28px] h-[10px]' : 'w-[22px] h-[7px]'
+                  } ${
+                    overlayBox.isNearFullFrame ? 'top-[2px]' : mobile ? '-top-[5px]' : '-top-[4px]'
                   }`}
                   title={selectedClip?.kind === 'image' || selectedClip?.kind === 'video' ? 'Drag to crop top edge' : 'Resize height'}
                 />
                 <button
                   type="button"
                   onMouseDown={(e) => startSideResize(e, 'bottom')}
-                  className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 w-[22px] h-[7px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ns-resize transition-colors ${
-                    overlayBox.isNearFullFrame ? 'bottom-[2px]' : '-bottom-[4px]'
+                  onTouchStart={(e) => startSideResize(e, 'bottom')}
+                  className={`pointer-events-auto touch-none absolute left-1/2 -translate-x-1/2 rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ns-resize transition-colors ${
+                    mobile ? 'w-[28px] h-[10px]' : 'w-[22px] h-[7px]'
+                  } ${
+                    overlayBox.isNearFullFrame ? 'bottom-[2px]' : mobile ? '-bottom-[5px]' : '-bottom-[4px]'
                   }`}
                   title={selectedClip?.kind === 'image' || selectedClip?.kind === 'video' ? 'Drag to crop bottom edge' : 'Resize height'}
                 />
                 <button
                   type="button"
                   onMouseDown={(e) => startSideResize(e, 'left')}
-                  className={`pointer-events-auto absolute top-1/2 -translate-y-1/2 w-[7px] h-[22px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ew-resize transition-colors ${
-                    overlayBox.isNearFullFrame ? 'left-[2px]' : '-left-[4px]'
+                  onTouchStart={(e) => startSideResize(e, 'left')}
+                  className={`pointer-events-auto touch-none absolute top-1/2 -translate-y-1/2 rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ew-resize transition-colors ${
+                    mobile ? 'w-[10px] h-[28px]' : 'w-[7px] h-[22px]'
+                  } ${
+                    overlayBox.isNearFullFrame ? 'left-[2px]' : mobile ? '-left-[5px]' : '-left-[4px]'
                   }`}
                   title={selectedClip?.kind === 'image' || selectedClip?.kind === 'video' ? 'Drag to crop left edge' : 'Resize width'}
                 />
                 <button
                   type="button"
                   onMouseDown={(e) => startSideResize(e, 'right')}
-                  className={`pointer-events-auto absolute top-1/2 -translate-y-1/2 w-[7px] h-[22px] rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ew-resize transition-colors ${
-                    overlayBox.isNearFullFrame ? 'right-[2px]' : '-right-[4px]'
+                  onTouchStart={(e) => startSideResize(e, 'right')}
+                  className={`pointer-events-auto touch-none absolute top-1/2 -translate-y-1/2 rounded-full bg-white border border-[#9CA3AF]/70 shadow-[0_1px_3px_rgba(0,0,0,0.4)] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] cursor-ew-resize transition-colors ${
+                    mobile ? 'w-[10px] h-[28px]' : 'w-[7px] h-[22px]'
+                  } ${
+                    overlayBox.isNearFullFrame ? 'right-[2px]' : mobile ? '-right-[5px]' : '-right-[4px]'
                   }`}
                   title={selectedClip?.kind === 'image' || selectedClip?.kind === 'video' ? 'Drag to crop right edge' : 'Resize width'}
                 />
@@ -871,31 +941,37 @@ export const KromaCanvas: React.FC<KromaCanvasProps> = ({
 
               {/* Bottom Floating Rotate & Move Circle Buttons (signature Canva layout) */}
               <div
-                className={`absolute left-1/2 -translate-x-1/2 flex items-center gap-2 ${
+                className={`absolute left-1/2 -translate-x-1/2 flex items-center gap-2.5 ${
                   overlayBox.isNearFullFrame || overlayBox.isNearBottom
                     ? 'bottom-3'
-                    : '-bottom-[38px]'
+                    : mobile ? '-bottom-[44px]' : '-bottom-[38px]'
                 }`}
               >
                 <button
                   type="button"
                   onMouseDown={startRotate}
+                  onTouchStart={startRotate}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     if (selectedClip) onUpdateTransform(selectedClip.id, { rotation: 0 });
                   }}
-                  className="pointer-events-auto w-[26px] h-[26px] rounded-full bg-white border border-[#D1D5DB] shadow-[0_2px_6px_rgba(0,0,0,0.35)] flex items-center justify-center text-[#1F2937] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] hover:text-white cursor-grab active:cursor-grabbing transition-colors"
+                  className={`pointer-events-auto touch-none rounded-full bg-white border border-[#D1D5DB] shadow-[0_2px_6px_rgba(0,0,0,0.35)] flex items-center justify-center text-[#1F2937] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] hover:text-white cursor-grab active:cursor-grabbing transition-colors ${
+                    mobile ? 'w-[32px] h-[32px]' : 'w-[26px] h-[26px]'
+                  }`}
                   title="Drag to rotate (Shift: 15° snap · Double-click: reset)"
                 >
-                  <RotateCw className="w-3.5 h-3.5" />
+                  <RotateCw className={mobile ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
                 </button>
                 <button
                   type="button"
                   onMouseDown={startMoveFromHandle}
-                  className="pointer-events-auto w-[26px] h-[26px] rounded-full bg-white border border-[#D1D5DB] shadow-[0_2px_6px_rgba(0,0,0,0.35)] flex items-center justify-center text-[#1F2937] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] hover:text-white cursor-move transition-colors"
+                  onTouchStart={startMoveFromHandle}
+                  className={`pointer-events-auto touch-none rounded-full bg-white border border-[#D1D5DB] shadow-[0_2px_6px_rgba(0,0,0,0.35)] flex items-center justify-center text-[#1F2937] hover:bg-[#8B3DFF] hover:border-[#8B3DFF] hover:text-white cursor-move transition-colors ${
+                    mobile ? 'w-[32px] h-[32px]' : 'w-[26px] h-[26px]'
+                  }`}
                   title="Drag to move"
                 >
-                  <Move className="w-3.5 h-3.5" />
+                  <Move className={mobile ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
                 </button>
               </div>
             </div>

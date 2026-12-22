@@ -686,7 +686,7 @@ export const KromaLauncherModal: React.FC<KromaLauncherModalProps> = ({
   return (
     <div
       onMouseDown={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 select-none"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 select-none"
     >
       <div
         onMouseDown={(e) => e.stopPropagation()}

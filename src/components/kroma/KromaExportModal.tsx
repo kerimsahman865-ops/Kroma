@@ -190,7 +190,7 @@ export const KromaExportModal: React.FC<KromaExportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50 select-none">
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-[80] select-none">
       <div className="w-full max-w-md bg-[#232323] border border-[#424242] rounded-[3px] shadow-2xl overflow-hidden flex flex-col">
         <div className="h-10 px-4 bg-[#1C1C1C] border-b border-[#353535] flex items-center justify-between">
           <h3 className="text-[12.5px] font-semibold text-[#EBEBEB]">Export Settings</h3>

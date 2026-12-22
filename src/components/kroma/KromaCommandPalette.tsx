@@ -71,7 +71,7 @@ export const KromaCommandPalette: React.FC<KromaCommandPaletteProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 bg-black/70 flex items-start justify-center pt-24 p-4 z-50 select-none"
+      className="fixed inset-0 bg-black/70 flex items-start justify-center pt-24 p-4 z-[80] select-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}

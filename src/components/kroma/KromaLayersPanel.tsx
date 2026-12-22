@@ -17,6 +17,7 @@ import {
   Trash2,
   Type,
   Undo2,
+  X,
 } from 'lucide-react';
 
 interface KromaLayersPanelProps {
@@ -36,6 +37,7 @@ interface KromaLayersPanelProps {
   bgProgress?: BgRemovalProgress | null;
   compact?: boolean;
   fullHeight?: boolean;
+  onCloseMobile?: () => void;
 }
 
 const BLEND_OPTIONS: { value: BlendMode; label: string }[] = [
@@ -72,6 +74,7 @@ export const KromaLayersPanel: React.FC<KromaLayersPanelProps> = ({
   bgProgress,
   compact = false,
   fullHeight = false,
+  onCloseMobile,
 }) => {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -167,13 +170,33 @@ export const KromaLayersPanel: React.FC<KromaLayersPanelProps> = ({
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
+            {onCloseMobile && (
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                className="p-1 ml-1 rounded-[2px] hover:bg-[#323232] text-[#A8A8A8] hover:text-white cursor-pointer"
+                title="Close layers"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
+        )}
+        {!selectedLayer && onCloseMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            className="p-1 rounded-[2px] hover:bg-[#323232] text-[#A8A8A8] hover:text-white cursor-pointer"
+            title="Close layers"
+          >
+            <X className="w-4 h-4" />
+          </button>
         )}
       </div>
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Left: Blend Mode, Opacity & Add Controls */}
-        <div className="w-[228px] bg-[#1F1F1F] border-r border-[#353535] p-3 flex flex-col justify-between shrink-0">
+        <div className="w-[148px] sm:w-[228px] bg-[#1F1F1F] border-r border-[#353535] p-2.5 sm:p-3 flex flex-col justify-between shrink-0">
           <div className="space-y-2.5">
             {selectedLayer ? (
               <>

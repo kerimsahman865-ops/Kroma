@@ -169,6 +169,23 @@ jobs:
           print(f'Patched Android project: version={version} (code={version_code})')
           EOF
 
+      - name: Restore Android signing keystore cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: kroma-android-debug-keystore-v1
+
+      - name: Ensure Android signing keystore exists
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore ~/.android/debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Build Android APK
         working-directory: android
         run: |
